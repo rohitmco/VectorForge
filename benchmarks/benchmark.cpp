@@ -37,17 +37,18 @@ double recall_at_k(const std::vector<vf::SearchResult>& exact,
 
 int main(int argc, char** argv) {
     if (argc < 4) {
-        std::cerr << "usage: vf_benchmark <count> <dimension> <output.csv> [queries=20]\n";
+        std::cerr << "usage: vf_benchmark <count> <dimension> <output.csv> [queries=20] [ef_search=64]\n";
         return 2;
     }
 
     const std::size_t count = std::stoull(argv[1]);
     const std::size_t dimension = std::stoull(argv[2]);
     const std::size_t query_count = argc > 4 ? std::stoull(argv[4]) : 20;
+    const std::size_t ef_search = argc > 5 ? std::stoull(argv[5]) : 64;
     constexpr std::size_t k = 10;
 
-    if (count == 0 || dimension == 0 || query_count == 0) {
-        std::cerr << "count, dimension and query count must be positive\n";
+    if (count == 0 || dimension == 0 || query_count == 0 || ef_search == 0) {
+        std::cerr << "count, dimension, query count and ef_search must be positive\n";
         return 2;
     }
 
@@ -120,7 +121,7 @@ int main(int argc, char** argv) {
 
         start = Clock::now();
         const auto graph_results = graph.search(
-            database, query, k, 2048, vf::Metric::Cosine);
+            database, query, k, ef_search, vf::Metric::Cosine);
         finish = Clock::now();
         graph_times.push_back(elapsed_ms(start, finish));
         graph_recall += recall_at_k(exact, graph_results);
@@ -151,14 +152,14 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    output << "vectors,dimension,query_count,storage_build_ms,ivf_build_ms,"
+    output << "vectors,dimension,query_count,hnsw_ef_search,storage_build_ms,ivf_build_ms,"
               "hnsw_build_ms,lsh_build_ms,exact_query_avg_ms,ivf_query_avg_ms,"
               "hnsw_query_avg_ms,lsh_query_avg_ms,exact_query_p95_ms,"
               "ivf_query_p95_ms,hnsw_query_p95_ms,lsh_query_p95_ms,"
               "ivf_recall_at_10,hnsw_recall_at_10,lsh_recall_at_10,"
               "raw_vector_bytes,ivf_index_bytes,hnsw_index_bytes,lsh_index_bytes\n";
 
-    output << count << ',' << dimension << ',' << query_count << ','
+    output << count << ',' << dimension << ',' << query_count << ',' << ef_search << ','
            << elapsed_ms(storage_start, storage_finish) << ','
            << elapsed_ms(ivf_start, ivf_finish) << ','
            << elapsed_ms(graph_start, graph_finish) << ','

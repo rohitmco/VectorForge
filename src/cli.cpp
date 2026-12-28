@@ -1,21 +1,70 @@
 #include "vectorforge/vectorforge.hpp"
 
+#include <charconv>
+#include <cmath>
 #include <fstream>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace {
 
+std::uint64_t parse_u64(std::string_view text, const char* field_name) {
+    if (text.empty()) {
+        throw std::invalid_argument(std::string(field_name) + " must not be empty");
+    }
+    std::uint64_t value = 0;
+    const auto* begin = text.data();
+    const auto* end = text.data() + text.size();
+    const auto [ptr, ec] = std::from_chars(begin, end, value);
+    if (ec != std::errc{} || ptr != end) {
+        throw std::invalid_argument(std::string("invalid ") + field_name + ": '" + std::string(text) + "'");
+    }
+    return value;
+}
+
+std::size_t parse_positive_size(std::string_view text, const char* field_name) {
+    const std::uint64_t value = parse_u64(text, field_name);
+    if (value == 0) {
+        throw std::invalid_argument(std::string(field_name) + " must be greater than 0");
+    }
+    return static_cast<std::size_t>(value);
+}
+
+float parse_float(const std::string& text) {
+    if (text.empty()) {
+        throw std::invalid_argument("vector element must not be empty");
+    }
+    std::size_t pos = 0;
+    float value = 0.0f;
+    try {
+        value = std::stof(text, &pos);
+    } catch (const std::exception&) {
+        throw std::invalid_argument("invalid float value: '" + text + "'");
+    }
+    if (pos != text.size() || !std::isfinite(value)) {
+        throw std::invalid_argument("invalid or non-finite float value: '" + text + "'");
+    }
+    return value;
+}
+
 std::vector<float> parse_vector(const std::string& text) {
+    if (text.empty()) {
+        throw std::invalid_argument("vector must not be empty");
+    }
     std::vector<float> values;
     std::stringstream stream(text);
     std::string value;
 
     while (std::getline(stream, value, ',')) {
-        values.push_back(std::stof(value));
+        values.push_back(parse_float(value));
     }
+    if (text.back() == ',') {
+        throw std::invalid_argument("trailing comma in vector");
+    }
+    vf::validate_vector(values);
     return values;
 }
 
@@ -53,7 +102,7 @@ int main(int argc, char** argv) {
         const std::string command = argv[1];
 
         if (command == "import" && argc == 5) {
-            const auto dimension = std::stoull(argv[4]);
+            const auto dimension = parse_positive_size(argv[4], "dimension");
             vf::VectorStorage storage(dimension);
             std::ifstream input(argv[2]);
             if (!input) {
@@ -68,9 +117,10 @@ int main(int argc, char** argv) {
                 std::stringstream row(line);
                 std::string id_text;
                 std::string vector_text;
-                std::getline(row, id_text, ',');
-                std::getline(row, vector_text);
-                records.push_back({std::stoull(id_text), parse_vector(vector_text)});
+                if (!std::getline(row, id_text, ',') || !std::getline(row, vector_text)) {
+                    throw std::invalid_argument("invalid CSV row: expected id,v1,v2,...");
+                }
+                records.push_back({parse_u64(id_text, "vector ID"), parse_vector(vector_text)});
             }
 
             storage.bulk_insert(std::move(records));
@@ -82,7 +132,7 @@ int main(int argc, char** argv) {
         if (command == "query" && argc == 6) {
             const auto storage = vf::load_storage(argv[2]);
             const auto query = parse_vector(argv[5]);
-            const auto k = std::stoull(argv[4]);
+            const auto k = parse_positive_size(argv[4], "k");
             const auto results = vf::brute_force_search(
                 storage, query, k, parse_metric(argv[3]));
 
@@ -101,7 +151,7 @@ int main(int argc, char** argv) {
 
         if (command == "ivf-build" && argc == 5) {
             const auto storage = vf::load_storage(argv[2]);
-            vf::IVFIndex index(storage.dimension(), std::stoull(argv[4]));
+            vf::IVFIndex index(storage.dimension(), parse_positive_size(argv[4], "clusters"));
             index.build(storage);
             index.save(argv[3]);
             std::cout << "Saved IVF index with " << index.cluster_count() << " clusters.\n";
@@ -109,10 +159,12 @@ int main(int argc, char** argv) {
         }
         if (command == "ivf-query" && argc == 9) {
             const auto storage = vf::load_storage(argv[2]);
-            vf::IVFIndex index(storage.dimension(), std::stoull(argv[4]));
+            vf::IVFIndex index(storage.dimension(), parse_positive_size(argv[4], "clusters"));
             index.load(argv[3]);
             const auto results = index.search(storage, parse_vector(argv[8]),
-                std::stoull(argv[6]), std::stoull(argv[7]), parse_metric(argv[5]));
+                parse_positive_size(argv[6], "k"),
+                parse_positive_size(argv[7], "probes"),
+                parse_metric(argv[5]));
             for (const auto& result : results) std::cout << result.id << ',' << result.score << '\n';
             return 0;
         }
@@ -129,7 +181,9 @@ int main(int argc, char** argv) {
             vf::HNSWIndex index(storage.dimension(), 12, 100);
             index.load(argv[3]);
             const auto results = index.search(storage, parse_vector(argv[7]),
-                std::stoull(argv[5]), std::stoull(argv[6]), parse_metric(argv[4]));
+                parse_positive_size(argv[5], "k"),
+                parse_positive_size(argv[6], "ef-search"),
+                parse_metric(argv[4]));
             for (const auto& result : results) std::cout << result.id << ',' << result.score << '\n';
             return 0;
         }
@@ -146,7 +200,8 @@ int main(int argc, char** argv) {
             vf::LSHIndex index(storage.dimension(), 16, 8);
             index.load(argv[3]);
             const auto results = index.search(storage, parse_vector(argv[6]),
-                std::stoull(argv[5]), parse_metric(argv[4]));
+                parse_positive_size(argv[5], "k"),
+                parse_metric(argv[4]));
             for (const auto& result : results) std::cout << result.id << ',' << result.score << '\n';
             return 0;
         }
