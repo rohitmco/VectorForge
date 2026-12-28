@@ -1,0 +1,1 @@
+Hierarchical Navigable Small World (HNSW) is a graph-based approximate nearest neighbour method. Nodes connect to nearby vectors and queries traverse the graph using a best-first strategy. The degree and search breadth parameters trade memory and build work for recall and query latency.

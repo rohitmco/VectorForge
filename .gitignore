@@ -1,0 +1,10 @@
+build/
+build-*/
+*.vf
+__pycache__/
+*.py[cod]
+.venv/
+benchmarks/data/
+benchmarks/raw_*.csv
+benchmarks/results.csv
+benchmarks/*.png

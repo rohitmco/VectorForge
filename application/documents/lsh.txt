@@ -1,0 +1,1 @@
+Locality Sensitive Hashing (LSH) hashes nearby vectors into common buckets using random projection hyperplanes. Multiple hash tables increase candidate coverage. Candidate reranking uses the selected exact similarity metric.

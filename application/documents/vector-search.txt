@@ -1,0 +1,1 @@
+Vector search retrieves the nearest vectors to a query embedding. Exact search evaluates every vector, while approximate nearest neighbour algorithms reduce latency by examining a subset of the collection. Recall at K measures the overlap with exact ground truth.

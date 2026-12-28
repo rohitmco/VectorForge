@@ -1,0 +1,181 @@
+#include "vectorforge/vectorforge.hpp"
+#include <algorithm>
+
+#include <chrono>
+#include <fstream>
+#include <iostream>
+#include <random>
+#include <unordered_set>
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+double elapsed_ms(Clock::time_point start, Clock::time_point finish) {
+    return std::chrono::duration<double, std::milli>(finish - start).count();
+}
+
+double recall_at_k(const std::vector<vf::SearchResult>& exact,
+                   const std::vector<vf::SearchResult>& approximate) {
+    std::unordered_set<vf::VectorId> exact_ids;
+    for (const auto& result : exact) {
+        exact_ids.insert(result.id);
+    }
+
+    std::size_t matches = 0;
+    for (const auto& result : approximate) {
+        if (exact_ids.contains(result.id)) {
+            ++matches;
+        }
+    }
+
+    if (exact.empty()) return 0.0;
+    return static_cast<double>(matches) / exact.size();
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 4) {
+        std::cerr << "usage: vf_benchmark <count> <dimension> <output.csv> [queries=20]\n";
+        return 2;
+    }
+
+    const std::size_t count = std::stoull(argv[1]);
+    const std::size_t dimension = std::stoull(argv[2]);
+    const std::size_t query_count = argc > 4 ? std::stoull(argv[4]) : 20;
+    constexpr std::size_t k = 10;
+
+    if (count == 0 || dimension == 0 || query_count == 0) {
+        std::cerr << "count, dimension and query count must be positive\n";
+        return 2;
+    }
+
+    // A fixed seed makes the generated dataset repeatable.
+    std::mt19937 generator(42);
+    std::normal_distribution<float> normal(0.0f, 1.0f);
+
+    vf::VectorStorage database(dimension);
+    std::vector<vf::VectorRecord> records;
+    records.reserve(count);
+
+    for (std::size_t id = 0; id < count; ++id) {
+        std::vector<float> values(dimension);
+        for (float& value : values) {
+            value = normal(generator);
+        }
+        records.push_back({id, std::move(values)});
+    }
+
+    const auto storage_start = Clock::now();
+    database.bulk_insert(std::move(records));
+    const auto storage_finish = Clock::now();
+
+    std::vector<std::vector<float>> queries(
+        query_count, std::vector<float>(dimension));
+    for (auto& query : queries) {
+        for (float& value : query) {
+            value = normal(generator);
+        }
+    }
+
+    // Build the three approximate indexes once before measuring query latency.
+    vf::IVFIndex ivf(dimension, std::min<std::size_t>(16, count), 3);
+    const auto ivf_start = Clock::now();
+    ivf.build(database);
+    const auto ivf_finish = Clock::now();
+
+    vf::HNSWIndex graph(dimension, 12, 100);
+    const auto graph_start = Clock::now();
+    graph.build(database);
+    const auto graph_finish = Clock::now();
+
+    vf::LSHIndex lsh(dimension, 16, 8);
+    const auto lsh_start = Clock::now();
+    lsh.build(database);
+    const auto lsh_finish = Clock::now();
+
+    std::vector<double> exact_times, ivf_times, graph_times, lsh_times;
+    exact_times.reserve(query_count);
+    ivf_times.reserve(query_count);
+    graph_times.reserve(query_count);
+    lsh_times.reserve(query_count);
+    double ivf_recall = 0.0;
+    double graph_recall = 0.0;
+    double lsh_recall = 0.0;
+
+    for (const auto& query : queries) {
+        auto start = Clock::now();
+        const auto exact = vf::brute_force_search(
+            database, query, k, vf::Metric::Cosine);
+        auto finish = Clock::now();
+        exact_times.push_back(elapsed_ms(start, finish));
+
+        start = Clock::now();
+        const auto ivf_results = ivf.search(
+            database, query, k, 4, vf::Metric::Cosine);
+        finish = Clock::now();
+        ivf_times.push_back(elapsed_ms(start, finish));
+        ivf_recall += recall_at_k(exact, ivf_results);
+
+        start = Clock::now();
+        const auto graph_results = graph.search(
+            database, query, k, 2048, vf::Metric::Cosine);
+        finish = Clock::now();
+        graph_times.push_back(elapsed_ms(start, finish));
+        graph_recall += recall_at_k(exact, graph_results);
+
+        start = Clock::now();
+        const auto lsh_results = lsh.search(
+            database, query, k, vf::Metric::Cosine);
+        finish = Clock::now();
+        lsh_times.push_back(elapsed_ms(start, finish));
+        lsh_recall += recall_at_k(exact, lsh_results);
+    }
+
+    const auto average = [](const std::vector<double>& values) {
+        double total = 0.0;
+        for (double value : values) total += value;
+        return total / values.size();
+    };
+    const auto percentile = [](std::vector<double> values, double fraction) {
+        std::sort(values.begin(), values.end());
+        const auto index = static_cast<std::size_t>(
+            std::ceil(fraction * static_cast<double>(values.size()))) - 1;
+        return values[std::min(index, values.size() - 1)];
+    };
+
+    std::ofstream output(argv[3]);
+    if (!output) {
+        std::cerr << "cannot open output CSV file\n";
+        return 1;
+    }
+
+    output << "vectors,dimension,query_count,storage_build_ms,ivf_build_ms,"
+              "hnsw_build_ms,lsh_build_ms,exact_query_avg_ms,ivf_query_avg_ms,"
+              "hnsw_query_avg_ms,lsh_query_avg_ms,exact_query_p95_ms,"
+              "ivf_query_p95_ms,hnsw_query_p95_ms,lsh_query_p95_ms,"
+              "ivf_recall_at_10,hnsw_recall_at_10,lsh_recall_at_10,"
+              "raw_vector_bytes,ivf_index_bytes,hnsw_index_bytes,lsh_index_bytes\n";
+
+    output << count << ',' << dimension << ',' << query_count << ','
+           << elapsed_ms(storage_start, storage_finish) << ','
+           << elapsed_ms(ivf_start, ivf_finish) << ','
+           << elapsed_ms(graph_start, graph_finish) << ','
+           << elapsed_ms(lsh_start, lsh_finish) << ','
+           << average(exact_times) << ',' << average(ivf_times) << ','
+           << average(graph_times) << ',' << average(lsh_times) << ','
+           << percentile(exact_times, 0.95) << ','
+           << percentile(ivf_times, 0.95) << ','
+           << percentile(graph_times, 0.95) << ','
+           << percentile(lsh_times, 0.95) << ','
+           << ivf_recall / query_count << ','
+           << graph_recall / query_count << ','
+           << lsh_recall / query_count << ','
+           << count * dimension * sizeof(float) << ','
+           << ivf.memory_bytes() << ',' << graph.memory_bytes() << ','
+           << lsh.memory_bytes() << '\n';
+
+    std::cout << "Wrote benchmark results to " << argv[3] << '\n';
+    return 0;
+}

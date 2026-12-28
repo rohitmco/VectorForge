@@ -1,0 +1,1 @@
+Inverted File (IVF) indexes cluster vectors using k-means. At query time the system ranks centroids, probes a configurable number of clusters, and scores the vectors stored in those inverted lists. Increasing nprobe generally improves recall and increases latency.
