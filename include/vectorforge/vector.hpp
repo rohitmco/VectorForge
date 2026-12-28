@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <stdexcept>
 #include <vector>
@@ -31,6 +32,11 @@ inline void validate_vector(const std::vector<float>& values,
     }
     if (expected_dimension != 0 && values.size() != expected_dimension) {
         throw std::invalid_argument("vector dimension mismatch");
+    }
+    for (const float value : values) {
+        if (!std::isfinite(value)) {
+            throw std::invalid_argument("vector values must be finite");
+        }
     }
 }
 

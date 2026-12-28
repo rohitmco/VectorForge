@@ -135,6 +135,67 @@ int main() {
         CHECK(database.erase(14));
         CHECK(!database.get(14).has_value());
 
+        // NaN and Inf vectors must be rejected on insert, bulk_insert, and search.
+        const float nan_val = std::numeric_limits<float>::quiet_NaN();
+        const float inf_val = std::numeric_limits<float>::infinity();
+        for (const float bad : {nan_val, inf_val, -inf_val}) {
+            threw = false;
+            try { database.insert(99, {bad, 0.0f, 0.0f}); }
+            catch (const std::invalid_argument&) { threw = true; }
+            CHECK(threw);
+
+            threw = false;
+            try { database.bulk_insert({{99, {0.0f, bad, 0.0f}}}); }
+            catch (const std::invalid_argument&) { threw = true; }
+            CHECK(threw);
+
+            threw = false;
+            try { (void)vf::brute_force_search(database, {bad, 0.0f, 0.0f}, 1); }
+            catch (const std::invalid_argument&) { threw = true; }
+            CHECK(threw);
+
+            threw = false;
+            try { (void)hnsw.search(database, {bad, 0.0f, 0.0f}, 1); }
+            catch (const std::invalid_argument&) { threw = true; }
+            CHECK(threw);
+        }
+
+        // HNSW must reject incompatible search metrics and preserve metric across save/load.
+        threw = false;
+        try { (void)hnsw.search(database, {1, 0, 0}, 2, 8, vf::Metric::Euclidean); }
+        catch (const std::invalid_argument&) { threw = true; }
+        CHECK(threw);
+
+        vf::HNSWIndex euc_hnsw(3, 3, 12, 17);
+        euc_hnsw.build(database, vf::Metric::Euclidean);
+        const auto euc_file = folder / "vectorforge_test_euc.hnsw";
+        euc_hnsw.save(euc_file);
+        vf::HNSWIndex loaded_euc_hnsw(3, 3, 12, 17);
+        loaded_euc_hnsw.load(euc_file);
+        const auto euc_res = loaded_euc_hnsw.search(database, {1, 0, 0}, 2, 8, vf::Metric::Euclidean);
+        CHECK(euc_res.size() == 2);
+        threw = false;
+        try { (void)loaded_euc_hnsw.search(database, {1, 0, 0}, 2, 8, vf::Metric::Cosine); }
+        catch (const std::invalid_argument&) { threw = true; }
+        CHECK(threw);
+        std::filesystem::remove(euc_file);
+
+        // HNSW search must still return K valid results when top candidates are deleted,
+        // and deleted IDs must never appear in results.
+        vf::VectorStorage del_storage(3);
+        for (vf::VectorId id = 1; id <= 10; ++id) {
+            del_storage.insert(id, {1.0f, static_cast<float>(id) * 0.05f, 0.0f});
+        }
+        vf::HNSWIndex del_hnsw(3, 3, 12, 17);
+        del_hnsw.build(del_storage, vf::Metric::Euclidean);
+        CHECK(del_storage.erase(1));
+        CHECK(del_storage.erase(2));
+        const auto del_results = del_hnsw.search(del_storage, {1.0f, 0.0f, 0.0f}, 5, 16, vf::Metric::Euclidean);
+        CHECK(del_results.size() == 5);
+        for (const auto& r : del_results) {
+            CHECK(r.id != 1 && r.id != 2);
+        }
+
         std::filesystem::remove(storage_file);
         std::filesystem::remove(ivf_file);
         std::filesystem::remove(hnsw_file);

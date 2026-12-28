@@ -82,18 +82,42 @@ void HNSWIndex::prune_neighbours(const VectorStorage& storage,
     (void)storage;
     auto& links = nodes_[node_index].links[level];
     const auto& center = nodes_[node_index].values;
-    if (links.size() <= M_) return;
+    const std::size_t cap = level == 0 ? 2 * M_ : M_;
+
+    // Deduplicate and drop any self-links or out-of-range indices.
+    std::unordered_set<std::size_t> seen;
+    std::vector<std::size_t> unique_links;
+    unique_links.reserve(links.size());
+    for (const auto n : links) {
+        if (n != node_index && n < nodes_.size() && seen.insert(n).second) {
+            unique_links.push_back(n);
+        }
+    }
+    links = std::move(unique_links);
+    if (links.size() <= cap) return;
 
     std::vector<Candidate> ranked;
     ranked.reserve(links.size());
-    for (const auto neighbour : links) {
-        ranked.push_back({score(center, nodes_[neighbour].values, metric), neighbour});
+    for (const auto n : links) {
+        ranked.push_back({score(center, nodes_[n].values, metric), n});
     }
-    std::sort(ranked.begin(), ranked.end(),
-              [](const Candidate& a, const Candidate& b) { return a.first > b.first; });
+
+    // Sort descending by score (higher is better for all supported metrics).
+    std::sort(ranked.rbegin(), ranked.rend());
     links.clear();
-    for (std::size_t i = 0; i < std::min(M_, ranked.size()); ++i) {
-        links.push_back(ranked[i].second);
+
+    for (const auto& [s, n] : ranked) {
+        if (links.size() >= cap) break;
+
+        bool diverse = true;
+        for (const auto kept : links) {
+            if (score(nodes_[n].values, nodes_[kept].values, metric) > s) {
+                diverse = false;
+                break;
+            }
+        }
+
+        if (diverse) links.push_back(n);
     }
 }
 
@@ -175,6 +199,9 @@ std::vector<SearchResult> HNSWIndex::search(const VectorStorage& storage,
                                             Metric metric) const {
     validate_vector(query, dimension_);
     if (!built_) throw std::logic_error("HNSW index has not been built");
+    if (metric != metric_) {
+        throw std::invalid_argument("HNSW search metric must match build metric");
+    }
     if (k == 0 || nodes_.empty()) return {};
     if (storage.dimension() != dimension_) throw std::invalid_argument("dimension mismatch");
 
@@ -199,7 +226,7 @@ std::vector<SearchResult> HNSWIndex::search(const VectorStorage& storage,
                                          std::max(ef_search, k), 0, metric, 20);
     std::vector<SearchResult> results;
     results.reserve(std::min(k, candidates.size()));
-    for (std::size_t i = 0; i < std::min(k, candidates.size()); ++i) {
+    for (std::size_t i = 0; i < candidates.size() && results.size() < k; ++i) {
         const auto id = nodes_[candidates[i].second].id;
         if (storage.get(id)) results.push_back({id, candidates[i].first});
     }
