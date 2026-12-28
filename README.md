@@ -104,7 +104,7 @@ Build and query ANN indexes:
 ./build/vf_cli ivf-build collection.vf collection.ivf 8
 ./build/vf_cli ivf-query collection.vf collection.ivf 8 cosine 5 3 "0.1,0.2,0.3"
 
-# HNSW uses M=12 and efConstruction=100 in the CLI.
+# HNSW uses M=12 and efConstruction=100 in the CLI (optional metric: cosine, dot, euclidean).
 ./build/vf_cli hnsw-build collection.vf collection.hnsw
 ./build/vf_cli hnsw-query collection.vf collection.hnsw cosine 5 128 "0.1,0.2,0.3"
 
