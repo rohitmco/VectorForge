@@ -83,7 +83,7 @@ void print_usage() {
         << "  vf_cli info <collection.vf>\n"
         << "  vf_cli ivf-build <collection.vf> <index.ivf> <clusters>\n"
         << "  vf_cli ivf-query <collection.vf> <index.ivf> <clusters> <metric> <k> <probes> <query-vector>\n"
-        << "  vf_cli hnsw-build <collection.vf> <index.hnsw>\n"
+        << "  vf_cli hnsw-build <collection.vf> <index.hnsw> [metric=cosine]\n"
         << "  vf_cli hnsw-query <collection.vf> <index.hnsw> <metric> <k> <ef-search> <query-vector>\n"
         << "  vf_cli lsh-build <collection.vf> <index.lsh>\n"
         << "  vf_cli lsh-query <collection.vf> <index.lsh> <metric> <k> <query-vector>\n\n"
@@ -112,6 +112,7 @@ int main(int argc, char** argv) {
             std::vector<vf::VectorRecord> records;
             std::string line;
             while (std::getline(input, line)) {
+                if (!line.empty() && line.back() == '\r') line.pop_back();
                 if (line.empty()) continue;
 
                 std::stringstream row(line);
@@ -168,10 +169,10 @@ int main(int argc, char** argv) {
             for (const auto& result : results) std::cout << result.id << ',' << result.score << '\n';
             return 0;
         }
-        if (command == "hnsw-build" && argc == 4) {
+        if (command == "hnsw-build" && (argc == 4 || argc == 5)) {
             const auto storage = vf::load_storage(argv[2]);
             vf::HNSWIndex index(storage.dimension(), 12, 100);
-            index.build(storage);
+            index.build(storage, argc == 5 ? parse_metric(argv[4]) : vf::Metric::Cosine);
             index.save(argv[3]);
             std::cout << "Saved multilayer HNSW index with " << index.size() << " nodes.\n";
             return 0;
