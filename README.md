@@ -16,7 +16,7 @@ Measured on AppleClang (macOS) in Release mode (`benchmarks/scaling/results.csv`
 | 10,000 | 1.440 | 0.801 | 0.268 | 0.245 | 0.445 | 0.550 | 0.245 |
 | 100,000 | 18.811 | 10.421 | 0.693 | 2.885 | 0.400 | 0.225 | 0.235 |
 
-At fixed `efSearch = 64`, HNSW recall drops to `0.225` at 100k on 128-D Gaussian vectors; raising `efSearch` from `64` to `512` on 10k vectors (`benchmarks/sweeps/hnsw_ef_10k.csv`) increases Recall@10 from `0.550` (`0.244 ms`) to `1.000` (`0.966 ms`, vs `1.494 ms` exact).
+At fixed `efSearch = 64`, HNSW recall drops to `0.225` at 100k on 128-D Gaussian vectors; raising `efSearch` from `64` to `512` on 10k vectors (`benchmarks/sweeps/hnsw_ef_10k.csv`) increases Recall@10 from `0.550` (`0.268 ms`) to `1.000` (`0.982 ms`, vs `1.466 ms` exact).
 
 ![Recall@10](benchmarks/scaling/recall.png)
 
