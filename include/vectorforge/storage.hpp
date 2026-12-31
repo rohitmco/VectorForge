@@ -8,6 +8,11 @@
 
 namespace vf {
 
+struct StorageSnapshot {
+    std::vector<VectorRecord> records;
+    std::uint64_t version{};
+};
+
 class VectorStorage {
 public:
     explicit VectorStorage(std::size_t dimension);
@@ -24,6 +29,7 @@ public:
     // Return a copy so the caller cannot hold a reference after the lock is released.
     std::optional<VectorRecord> get(VectorId id) const;
     std::vector<VectorRecord> snapshot() const;
+    StorageSnapshot snapshot_with_version() const;
 
     std::size_t size() const;
     std::size_t dimension() const noexcept { return dimension_; }
