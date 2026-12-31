@@ -46,7 +46,7 @@ The runner writes a raw CSV for every repetition, an aggregated `results.csv`, a
 ## Parameters in the checked-in experiment
 
 - IVF: 16 clusters (or fewer than the dataset size), 3 K-means iterations and 4 probes.
-- HNSW: M = 12, efConstruction = 100, efSearch = 2048. A construction visit budget is used to bound build work.
+- HNSW: M = 12, efConstruction = 100, efSearch = 64 (configurable via 5th CLI argument; the older checked-in CSVs used efSearch = 2048). A construction visit budget is used to bound build work.
 - LSH: 16 tables and 8 bits per table.
 - K = 10 for recall.
 

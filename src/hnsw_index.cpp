@@ -35,26 +35,28 @@ std::vector<HNSWIndex::Candidate> HNSWIndex::search_layer(
     using QueueItem = Candidate;
     std::priority_queue<QueueItem> candidates;
     std::priority_queue<QueueItem, std::vector<QueueItem>, std::greater<QueueItem>> best;
-    std::unordered_set<std::size_t> visited;
+    // Flat visited bitset avoids per-call hash-node heap allocations.
+    std::vector<std::uint8_t> visited(nodes_.size(), 0);
 
     for (const auto entry : entries) {
-        if (entry >= nodes_.size() || nodes_[entry].level < level ||
-            !visited.insert(entry).second) continue;
+        if (entry >= nodes_.size() || nodes_[entry].level < level || visited[entry]) continue;
+        visited[entry] = 1;
         const float value = score(query, nodes_[entry].values, metric);
         candidates.push({value, entry});
         best.push({value, entry});
     }
 
-    // A bounded visit budget keeps construction predictable on large random
-    // datasets. The candidate/result queues still use the normal HNSW ef rule.
-    const std::size_t visit_budget = std::max<std::size_t>(ef * visit_multiplier, ef);
-    while (!candidates.empty() && visited.size() <= visit_budget) {
+    // Standard HNSW termination: stop when candidates are exhausted or the best
+    // remaining candidate is worse than the worst element in the ef-sized result set.
+    (void)visit_multiplier;
+    while (!candidates.empty()) {
         const auto current = candidates.top();
         candidates.pop();
         if (best.size() >= ef && current.first < best.top().first) break;
 
         for (const auto neighbour : nodes_[current.second].links[level]) {
-            if (!visited.insert(neighbour).second) continue;
+            if (visited[neighbour]) continue;
+            visited[neighbour] = 1;
             const float value = score(query, nodes_[neighbour].values, metric);
             if (best.size() < ef || value > best.top().first) {
                 candidates.push({value, neighbour});
@@ -81,24 +83,14 @@ void HNSWIndex::prune_neighbours(const VectorStorage& storage,
                                  Metric metric) {
     (void)storage;
     auto& links = nodes_[node_index].links[level];
-    const auto& center = nodes_[node_index].values;
     const std::size_t cap = level == 0 ? 2 * M_ : M_;
-
-    // Deduplicate and drop any self-links or out-of-range indices.
-    std::unordered_set<std::size_t> seen;
-    std::vector<std::size_t> unique_links;
-    unique_links.reserve(links.size());
-    for (const auto n : links) {
-        if (n != node_index && n < nodes_.size() && seen.insert(n).second) {
-            unique_links.push_back(n);
-        }
-    }
-    links = std::move(unique_links);
     if (links.size() <= cap) return;
 
+    const auto& center = nodes_[node_index].values;
     std::vector<Candidate> ranked;
     ranked.reserve(links.size());
     for (const auto n : links) {
+        if (n == node_index || n >= nodes_.size()) continue;
         ranked.push_back({score(center, nodes_[n].values, metric), n});
     }
 
@@ -108,6 +100,7 @@ void HNSWIndex::prune_neighbours(const VectorStorage& storage,
 
     for (const auto& [s, n] : ranked) {
         if (links.size() >= cap) break;
+        if (std::find(links.begin(), links.end(), n) != links.end()) continue;
 
         bool diverse = true;
         for (const auto kept : links) {
@@ -177,9 +170,13 @@ void HNSWIndex::build(const VectorStorage& storage, Metric metric) {
             auto& new_links = nodes_[new_index].links[current_level];
             for (std::size_t i = 0; i < std::min(limit, nearest.size()); ++i) {
                 const auto neighbour = nearest[i].second;
+                if (neighbour == new_index) continue;
                 new_links.push_back(neighbour);
-                nodes_[neighbour].links[current_level].push_back(new_index);
-                prune_neighbours(storage, neighbour, current_level, metric_);
+                auto& rev_links = nodes_[neighbour].links[current_level];
+                if (std::find(rev_links.begin(), rev_links.end(), new_index) == rev_links.end()) {
+                    rev_links.push_back(new_index);
+                    prune_neighbours(storage, neighbour, current_level, metric_);
+                }
             }
             if (!nearest.empty()) current_entry = nearest.front().second;
         }

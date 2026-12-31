@@ -196,6 +196,30 @@ int main() {
             CHECK(r.id != 1 && r.id != 2);
         }
 
+        // Larger dataset (500 vectors): HNSW recall should improve with higher efSearch.
+        vf::VectorStorage med(16);
+        std::vector<vf::VectorRecord> med_batch;
+        med_batch.reserve(500);
+        for (std::size_t i = 0; i < 500; ++i) {
+            std::vector<float> v(16, 0.0f);
+            v[i % 16] = 1.0f;
+            v[(i + 3) % 16] = static_cast<float>((i * 7) % 19) / 20.0f;
+            v[(i + 7) % 16] = static_cast<float>((i * 11) % 17) / 25.0f;
+            med_batch.push_back({i + 1, std::move(v)});
+        }
+        med.bulk_insert(std::move(med_batch));
+        vf::HNSWIndex med_hnsw(16, 8, 64, 42);
+        med_hnsw.build(med, vf::Metric::Cosine);
+        std::vector<float> med_q(16, 0.0f);
+        med_q[0] = 1.0f;
+        med_q[3] = 0.5f;
+        med_q[7] = 0.3f;
+        const auto med_exact = vf::brute_force_search(med, med_q, 10, vf::Metric::Cosine);
+        const double r_low = recall_at_k(med_exact, med_hnsw.search(med, med_q, 10, 16, vf::Metric::Cosine));
+        const double r_high = recall_at_k(med_exact, med_hnsw.search(med, med_q, 10, 128, vf::Metric::Cosine));
+        CHECK(r_high >= r_low);
+        CHECK(r_high >= 0.8);
+
         std::filesystem::remove(storage_file);
         std::filesystem::remove(ivf_file);
         std::filesystem::remove(hnsw_file);

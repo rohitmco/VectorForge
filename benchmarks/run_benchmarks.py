@@ -7,7 +7,13 @@ import statistics
 import subprocess
 from pathlib import Path
 
-import matplotlib.pyplot as plt
+try:
+    import matplotlib.pyplot as plt
+except ImportError as exc:
+    raise SystemExit(
+        "matplotlib is required for benchmark plotting. "
+        "Install dependencies with: python3 -m pip install -r requirements.txt"
+    ) from exc
 
 TIME_COLUMNS = [
     "storage_build_ms", "ivf_build_ms", "hnsw_build_ms", "lsh_build_ms",

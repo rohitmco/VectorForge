@@ -20,7 +20,7 @@ This checklist reflects the current repository state. The demo video is intentio
 | Correctness and persistence tests | Complete | `tests/test_core.cpp` |
 | README and design explanation | Complete | `README.md`, `DESIGN.md` |
 | Project report | Complete draft; student details/reflection remain personal | `docs/PROJECT_REPORT.md` |
-| Demo video | Not included | Excluded at the user's request |
+| Demo video | Script ready; video must be recorded by student | `docs/DEMO_SCRIPT.md` |
 
 ## Before handing it in
 

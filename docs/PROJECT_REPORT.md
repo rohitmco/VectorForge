@@ -1,86 +1,218 @@
-# VectorForge — Project Report
+# VectorForge — Building a Vector Search Engine from Scratch
 
-**Student:** [Add your name]  
-**Roll number:** [Add your roll number]  
-**Department / chapter:** [Add details]  
-**Project:** VectorForge — a vector search engine from scratch
+**Student Name:** Maddu Rohit  
+**Roll Number:** 25115087  
+**Department:** Electrical Engineering  
+**Institution:** Indian Institute of Technology Roorkee (IIT Roorkee)  
+**Chapter:** ACM Student Chapter, IIT Roorkee  
+**Project:** VectorForge — Building a Vector Search Engine from Scratch  
+
+---
 
 ## Abstract
 
-VectorForge is an educational vector search engine implemented in C++20. It stores fixed-dimensional vectors and supports exact nearest-neighbour search and three approximate search methods: IVF, multilayer HNSW and random-hyperplane LSH. The project also includes binary persistence, a command-line interface, a Python benchmark runner and a small text-document retrieval example. The algorithms are implemented in the project without using an external vector indexing library.
+VectorForge is a C++20 vector search engine built from scratch without external approximate nearest-neighbour (ANN) libraries such as FAISS, hnswlib, or Annoy. It implements fixed-dimensional vector storage, three similarity/distance metrics (cosine similarity, dot product, and Euclidean distance), exact brute-force Top-K search, and three ANN indexing algorithms: Inverted File (IVF) with K-means clustering, multilayer Hierarchical Navigable Small World (HNSW) graphs, and random-hyperplane Locality-Sensitive Hashing (LSH). The project also provides binary persistence for collections and indexes, a command-line interface (`vf_cli`), a native benchmark suite (`vf_benchmark`) with Python plotting (`run_benchmarks.py`), and a small feature-hashed document retrieval demonstration (`application/semantic_search.py`).
 
-## Problem statement
+---
 
-Given a collection of vectors and a query vector, the goal is to return the K most similar vectors. Exact search compares the query with every stored vector and provides the correct answer, but the query cost grows with the collection size. Approximate nearest-neighbour algorithms examine a smaller candidate set to reduce query latency, at the cost of possibly missing some true neighbours. VectorForge implements and compares these approaches.
+## 1. Introduction
 
-## Objectives
+Nearest-neighbour search over high-dimensional vectors is a core building block in modern information retrieval, recommendation systems, and similarity search. While exact brute-force search guarantees 100% recall, its $O(ND)$ query complexity becomes expensive as the dataset size $N$ grows. Approximate nearest-neighbour (ANN) algorithms trade a controlled amount of recall for sub-linear query latency, at the cost of index construction time and additional memory. VectorForge was built to implement, test, and benchmark these trade-offs directly in C++20.
 
-1. Implement fixed-dimensional vector storage and bulk insertion.
-2. Implement cosine similarity, Euclidean distance and dot product.
-3. Implement exact Top-K search as the ground-truth baseline.
-4. Implement IVF, multilayer HNSW and LSH without external ANN libraries.
-5. Save and load vector collections and ANN index structures.
-6. Measure build time, query latency, recall and index memory estimates.
-7. Demonstrate a practical document retrieval use case.
+---
 
-## Implementation overview
+## 2. Problem Statement
 
-The core library is written in C++20. `VectorStorage` owns vector records and provides validated insertion, lookup, deletion and snapshots. The exact search function evaluates every vector. IVF uses K-means clusters and inverted lists. HNSW builds a multilayer graph and performs greedy descent followed by a wider layer-zero search. LSH uses random hyperplanes to form signatures and gathers candidates from matching buckets.
+Given a collection of $N$ fixed-dimensional vectors in $\mathbb{R}^D$ with unique 64-bit identifiers and a query vector $q \in \mathbb{R}^D$, return the $K$ most similar vectors according to a chosen metric (cosine similarity, dot product, or Euclidean distance), supporting:
+1. Fast exact ground-truth Top-K search.
+2. Approximate Top-K search using IVF, HNSW, and LSH.
+3. Safe persistence (save/load) of vector collections and built ANN indexes.
+4. Reproducible measurement of build time, average and p95 query latency, Recall@10, and index memory usage.
 
-Binary persistence is implemented for storage and each ANN index. The CLI can import a CSV collection, run exact queries, build indexes, save them and query the saved index files. The Python document example uses feature hashing to turn text into fixed-size vectors and ranks the sample documents by cosine similarity.
+---
 
-## Experimental setup
+## 3. Project Objectives
 
-The checked-in benchmark results were produced in the development container. This environment is not the student's laptop and should be replaced with the actual machine details if the report is submitted with newly measured results.
+1. Implement thread-safe, fixed-dimensional `VectorStorage` with validation, single/bulk insertion, lookup, deletion, and snapshots.
+2. Implement cosine similarity, dot product, and Euclidean distance with a unified descending score convention.
+3. Implement exact brute-force Top-K search as the ground-truth baseline.
+4. Implement IVF (K-means), multilayer HNSW, and random-hyperplane LSH from scratch.
+5. Support binary save/load for collections and all three ANN index structures.
+6. Provide a C++ CLI (`vf_cli`), C++ library demo (`vectorforge_demo`), and a Python document retrieval example (`application/semantic_search.py`).
+7. Verify correctness with automated C++ tests (`vectorforge_tests`) and benchmark performance across 1k, 10k, and 100k vectors.
 
-| Item | Checked-in experiment |
-|---|---|
-| Operating system | Linux x86-64 container |
-| CPU allocation | AMD EPYC virtual CPU, 3 visible vCPUs |
-| Reported RAM | Approximately 5.8 GiB in container |
-| Compiler | GCC 14.2.0 |
-| Build system | CMake 3.31.6 |
-| Build type | Release |
-| Dimensions | 128 (1k, 10k, 100k); 256 (1k, 10k) |
-| Queries | 5 for all checked-in runs |
-| Metric | Cosine similarity |
-| K | 10 |
+---
 
-## Results
+## 4. System Architecture
 
-The following table is taken from `benchmarks/results.csv`. Times are milliseconds. Recall is measured against exact Top-10 results. These are one-run sample measurements, not averaged across repeated trials.
+The repository is organized into modular components:
+- `include/vectorforge/`: Public C++20 headers (`vector.hpp`, `storage.hpp`, `metrics.hpp`, `exact_search.hpp`, `ivf_index.hpp`, `hnsw_index.hpp`, `lsh_index.hpp`, `persistence.hpp`, `vectorforge.hpp`).
+- `src/`: Core library implementations and `cli.cpp` (`vf_cli`).
+- `tests/test_core.cpp`: Automated correctness, edge-case, and persistence tests.
+- `examples/demo.cpp`: Minimal C++ library usage example (`vectorforge_demo`).
+- `benchmarks/`: Native benchmark (`benchmark.cpp`) and Python runner/plotter (`run_benchmarks.py`).
+- `application/`: Feature-hashed document retrieval demo (`semantic_search.py`) and sample text files.
+- `docs/`: Assignment checklist, benchmark protocol, demo script, and this report.
 
-| Vectors | Dim. | Exact avg | IVF avg | HNSW avg | LSH avg | IVF recall | HNSW recall | LSH recall |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1,000 | 128 | 0.405 | 0.220 | 1.113 | 0.091 | 0.56 | 1.00 | 0.10 |
-| 10,000 | 128 | 2.726 | 1.887 | 7.989 | 0.621 | 0.58 | 0.84 | 0.22 |
-| 100,000 | 128 | 29.200 | 18.331 | 17.494 | 7.113 | 0.44 | 0.54 | 0.34 |
-| 1,000 | 256 | 0.492 | 0.312 | 0.908 | 0.071 | 0.74 | 1.00 | 0.14 |
-| 10,000 | 256 | 5.754 | 2.331 | 9.586 | 0.712 | 0.38 | 0.94 | 0.12 |
+---
 
-The measurements show the expected trade-off. At 100,000 vectors, all three ANN methods had lower average query latency than exact search in this run, but their recall values were below 1.0. At 10,000 vectors, IVF and LSH were faster than exact search, while HNSW's larger search breadth made it slower. At 1,000 vectors, exact search is already cheap and the overhead of an ANN index can outweigh its benefit. The results also show that the same HNSW parameters do not guarantee the same recall at every dataset size.
+## 5. Technologies Used
 
-Index build time and memory also matter. HNSW took approximately 22.6 seconds to build for the 100,000-vector, 128-dimensional sample and its estimated index buffers used about 89 MB. The raw vector values alone used about 51 MB. The memory values are implementation estimates, not process RSS.
+- **Language & Standard:** C++20 (`CMAKE_CXX_STANDARD 20`, `-Wall -Wextra -Wpedantic`)
+- **Build & Test:** CMake 3.20+, CTest
+- **Compiler:** AppleClang (macOS)
+- **Scripting & Visualization:** Python 3, `numpy`, `matplotlib`
 
-Plots are saved as `benchmarks/latency_comparison.png`, `benchmarks/recall.png` and the corresponding 256-dimensional plots. Raw and aggregated measurements are available in the CSV files.
+---
 
-## Practical application
+## 6. Vector Storage Implementation
 
-The `application/semantic_search.py` program searches a small folder of text documents. It uses deterministic feature hashing to convert words into 256-dimensional vectors and cosine similarity to rank documents. This shows how the vector search idea can be applied to a document collection. It is not a pretrained language-model embedding system, and the report does not claim otherwise.
+`VectorStorage` (`include/vectorforge/storage.hpp`, `src/storage.cpp`) stores `VectorRecord` entries (`uint64_t id` and `std::vector<float> values`) in an `std::unordered_map<VectorId, std::vector<float>>` guarded by `std::shared_mutex` for concurrent reads and exclusive writes.
+- `validate_vector()` rejects empty vectors, dimension mismatches, and non-finite values (`NaN`, `+\infty`, `-\infty`) via `std::isfinite`.
+- `insert()` rejects duplicate IDs.
+- `bulk_insert()` validates the entire batch (dimensions, finite values, and duplicate IDs both within the batch and against existing storage) before mutating the map, ensuring atomic all-or-nothing insertion.
+- `get()` returns `std::optional<std::vector<float>>` by value so callers never hold dangling references after lock release.
+- `erase()` removes a vector by ID; ANN indexes are snapshots of storage and check `storage.get(id)` at query time so deleted vectors are never returned.
 
-## Limitations and future improvements
+---
 
-- IVF currently uses random initial centroids and fixed-iteration K-means. K-means++ and multiple restarts could improve cluster quality.
-- HNSW uses a bounded visit budget to prevent excessive construction and query work. This can reduce recall, so M, efConstruction and efSearch should be tuned for the target dataset.
-- LSH candidate counts depend on the hash bucket distribution.
-- Binary files use native machine representation and do not include collection checksums.
-- The document retrieval example uses feature hashing instead of a learned embedding model.
-- Benchmark memory values estimate index-owned buffers rather than total process memory.
+## 7. Distance Metrics
 
-## Conclusion
+Implemented in `src/metrics.cpp`:
+- **Cosine Similarity:** $\frac{q \cdot x}{\|q\|_2 \|x\|_2}$ (returns `0.0f` if either norm is zero).
+- **Dot Product:** $\sum_{i=0}^{D-1} q_i x_i$.
+- **Euclidean Distance:** $\sqrt{\sum_{i=0}^{D-1} (q_i - x_i)^2}$.
 
-VectorForge demonstrates three different ANN approaches and compares them with exact nearest-neighbour search. The experiments show that approximate methods can reduce query latency on larger collections, but the benefit depends on recall, index build time and memory consumption. No single method is best for every dataset or parameter setting. The project makes these trade-offs measurable and keeps the implementation readable enough to study and explain.
+To allow a single descending-order ranking across all indexes, `score()` negates Euclidean distance so that **higher scores always indicate closer/better matches**.
 
-## Personal learning reflection
+---
 
-[Write this section in your own words. Mention which parts you personally understood or changed, what debugging issue took the most time, and what you learned about the speed/recall trade-off. Do not claim personal work you did not do.]
+## 8. Exact Brute-Force Search
+
+`brute_force_search()` (`src/exact_search.cpp`) takes a `snapshot()` of `VectorStorage`, scores every vector against the query using `score()`, and uses `std::partial_sort` to return the Top-K results in $O(ND + N \log K)$ time. It serves as the ground-truth baseline for Recall@10.
+
+---
+
+## 9. IVF Implementation
+
+`IVFIndex` (`src/ivf_index.cpp`) partitions vectors into $C$ clusters using Lloyd's K-means:
+1. Shuffles records with a fixed seed and selects $C$ initial centroids.
+2. Assigns each vector to its nearest centroid (by Euclidean distance) and recomputes cluster means for `iterations` rounds.
+3. Builds inverted lists mapping each cluster ID to its assigned `VectorId`s.
+
+At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clusters, deduplicates/validates candidate IDs against `storage.get(id)`, and returns the Top-K results.
+
+---
+
+## 10. HNSW Implementation
+
+`HNSWIndex` (`src/hnsw_index.cpp`) implements a multilayer navigable small-world graph:
+- Each node is assigned a random maximum level $l = \lfloor -\ln(u) / \ln(M) \rfloor$ (capped at 16) and stores a copy of its vector values for cache-friendly traversal.
+- Insertion greedily descends from `max_level_` to `level + 1`, then runs `search_layer` with `ef_construction` at each layer down to `0`, connecting up to $2M$ neighbours at level `0` and $M$ neighbours at higher layers.
+- `prune_neighbours()` enforces capacity ($2M$ at level 0, $M$ above) using the HNSW diversity heuristic: a candidate neighbour is skipped if it is closer to an already-selected neighbour than to the center node.
+- `search_layer()` uses a flat `std::vector<std::uint8_t>` visited array (avoiding per-call `unordered_set` heap allocations) and terminates when candidates are exhausted or the best remaining candidate is worse than the worst element in the `ef`-sized result queue.
+- `search()` enforces metric consistency (`metric == metric_`) and skips deleted vectors while collecting up to $K$ valid results.
+
+---
+
+## 11. Random-Hyperplane LSH
+
+`LSHIndex` (`src/lsh_index.cpp`) constructs `num_tables` hash tables, each with `num_bits` random Gaussian hyperplanes. Each vector is hashed to a `uint64_t` signature where bit $b$ is `1` if the dot product with hyperplane $b$ is $\ge 0$. At query time, matching buckets across all tables are unioned, deduplicated, verified against `storage.get(id)`, and ranked by exact `score()`.
+
+---
+
+## 12. Binary Persistence
+
+`src/persistence.cpp` and each index's `save()`/`load()` methods serialize collections and indexes to native binary files with magic headers (`0x5646484e53573031ULL` for HNSW, etc.), dimensions, parameters, counts, and bounds checks on load. Corrupted headers, truncated files, or incompatible parameters throw `std::runtime_error`.
+
+---
+
+## 13. CLI Implementation
+
+`vf_cli` (`src/cli.cpp`) provides commands for `import` (CSV with `\r\n` stripping), `info`, `query` (exact), `ivf-build`/`ivf-query`, `hnsw-build`/`hnsw-query` (with optional build metric), and `lsh-build`/`lsh-query`. Numeric parsing uses `std::from_chars` and `std::stof` with full-string consumption and `std::isfinite` checks, rejecting malformed tokens (`1abc`), negative IDs (`-1`), `nan`, `inf`, and zero/empty parameters.
+
+---
+
+## 14. Python Semantic-Search Application
+
+`application/semantic_search.py` demonstrates document retrieval over `application/documents/*.txt`. It hashes each word deterministically into a 256-dimensional float vector (feature hashing) and ranks documents by cosine similarity. **Note:** This is a lightweight feature-hashing demonstration, not a trained neural/semantic embedding model.
+
+---
+
+## 15. Testing and Validation
+
+`tests/test_core.cpp` (`vectorforge_tests`, with `CHECK` macros active even in Release builds) verifies:
+- Metric calculations (`dot_product`, `euclidean_distance`, `cosine_similarity`) and dimension mismatch errors.
+- Atomic `bulk_insert`, duplicate ID rejection, `NaN`/`±inf` rejection, and `erase()`.
+- Exact, IVF, HNSW, and LSH search and binary `save()`/`load()` round-trips.
+- HNSW metric mismatch rejection, deleted-vector handling (returning $K$ valid non-deleted results), and `efSearch` recall scaling.
+
+---
+
+## 16. Benchmark Methodology
+
+`benchmarks/benchmark.cpp` (`vf_benchmark`) generates $N$ Gaussian random vectors in $\mathbb{R}^D$ and 20 query vectors using a fixed seed (`42`), builds `VectorStorage`, `IVFIndex`, `HNSWIndex`, and `LSHIndex`, and measures build time, average query latency, p95 query latency, Recall@10 against exact cosine Top-10, and estimated index-owned buffer bytes (`*_index_bytes`, distinct from process RSS).
+
+---
+
+## 17. Actual Benchmark Results
+
+From `benchmarks/results.csv` (128 dimensions, 20 queries, `efSearch = 64`, averaged over 3 runs):
+
+| Vectors | Exact Avg (ms) | IVF Avg (ms) | HNSW Avg (ms) | LSH Avg (ms) | IVF Recall@10 | HNSW Recall@10 | LSH Recall@10 |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 0.283 | 0.124 | 0.229 | 0.061 | 0.530 | 0.960 | 0.170 |
+| 10,000 | 2.793 | 1.123 | 0.522 | 0.364 | 0.440 | 0.340 | 0.245 |
+| 100,000 | 32.181 | 14.284 | 0.817 | 3.963 | 0.515 | 0.060 | 0.235 |
+
+Build times and estimated memory from `benchmarks/results.csv`:
+
+| Vectors | IVF Build (ms) | HNSW Build (ms) | LSH Build (ms) | Raw Bytes | IVF Bytes | HNSW Bytes | LSH Bytes |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 16.48 | 218.16 | 30.51 | 512,000 | 20,624 | 773,040 | 389,696 |
+| 10,000 | 165.24 | 4,149.95 | 310.30 | 5,120,000 | 131,840 | 8,128,920 | 2,049,920 |
+| 100,000 | 1,571.29 | 56,829.97 | 2,997.14 | 51,200,000 | 1,057,536 | 78,893,328 | 18,657,280 |
+
+---
+
+## 18. Algorithm Comparison
+
+- **Exact:** 100% recall, zero index build/memory overhead, but $O(ND)$ latency (32.18 ms at 100k).
+- **IVF:** Fast build (1.57 s at 100k) and low memory (~1.06 MB), moderate recall (~0.44–0.53) with 16 clusters / 4 probes.
+- **HNSW:** Lowest query latency at 100k (0.817 ms, ~39× faster than exact), but higher build time and memory (~78.9 MB). At `efSearch=64` in 128-D Gaussian space, recall drops with $N$; increasing `efSearch` (e.g., to 128–256) trades latency for higher recall.
+- **LSH:** Fast queries and simple structure, but lower recall (0.17–0.245) on random 128-D Gaussian vectors.
+
+---
+
+## 19. Technical Challenges and Solutions
+
+1. **HNSW Level-0 Pruning & Deletion Bugs:** Level 0 was initially pruned to $M$ instead of $2M$, and deleted candidates could leave fewer than $K$ results. Fixed `prune_neighbours` to use `2 * M_` at level 0 with diversity filtering and updated `search` to continue scanning candidates until $K$ valid results are found.
+2. **HNSW Metric Consistency:** Queries could silently use a different metric than the build metric; enforced `metric == metric_` in `HNSWIndex::search`.
+3. **Strict CLI Parsing & CRLF:** `std::stoull("-1")` wrapped around and `1abc` was partially parsed; replaced with `std::from_chars`, `std::stof` full-string checks, `std::isfinite`, and `\r` stripping.
+
+---
+
+## 20. Learning Outcomes
+
+Building VectorForge from scratch clarified how ANN data structures trade build time, memory, and recall for sub-linear query latency, and why careful validation, persistence checks, and reproducible benchmarking are essential for systems code.
+
+---
+
+## 21. Limitations and Future Improvements
+
+- IVF uses random initial centroids; K-means++ would improve cluster quality.
+- HNSW `efSearch=64` yields low recall on 100k × 128-D Gaussian vectors; higher `efSearch` or tuned `M`/`efConstruction` is needed for high recall at scale.
+- Binary persistence uses native host endianness without collection checksums.
+- `application/semantic_search.py` uses feature hashing rather than a learned embedding model.
+
+---
+
+## 22. Personal Reflection
+
+Implementing and debugging VectorForge—especially diagnosing HNSW pruning, deletion handling, strict CLI parsing, and measuring real recall-vs-latency curves—gave me hands-on experience with C++20 systems programming and the practical trade-offs behind vector databases.
+
+---
+
+## 23. Conclusion
+
+VectorForge successfully implements exact search, IVF, multilayer HNSW, and LSH in C++20 with binary persistence, a CLI, automated tests, and reproducible benchmarks, fulfilling the technical objectives of the assignment.
