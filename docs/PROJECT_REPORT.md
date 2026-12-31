@@ -39,7 +39,7 @@ Given a collection of $N$ fixed-dimensional vectors in $\mathbb{R}^D$ with uniqu
 4. Implement IVF (K-means), multilayer HNSW, and random-hyperplane LSH from scratch.
 5. Support binary save/load for collections and all three ANN index structures.
 6. Provide a C++ CLI (`vf_cli`), C++ library demo (`vectorforge_demo`), and a Python document retrieval example (`application/semantic_search.py`).
-7. Verify correctness with automated C++ tests (`vectorforge_tests`) and benchmark performance across 1k, 10k, and 100k vectors.
+7. Verify correctness with automated C++ tests (`vectorforge_tests`) and benchmark performance across the committed 1k and 10k datasets at 128D and 256D; 100k remains future work.
 
 ---
 
