@@ -157,6 +157,13 @@ python3 benchmarks/run_benchmarks.py \
 
 The script writes raw run CSVs, an aggregated `results.csv`, a latency comparison plot and a Recall@10 plot. Each query set is generated from a fixed random seed. Exact search provides the ground truth. Recall@10 is the number of returned approximate IDs that also occur in the exact Top-10, divided by 10.
 
+The currently committed benchmark evidence covers 1,000 and 10,000 vectors
+at 128D and 256D, with 20 queries and three repetitions per configuration.
+See `benchmarks/results.csv` for the aggregate, the
+`benchmarks/raw_n*_d*_r*.csv` files for individual runs, and the
+`benchmarks/latency_comparison*.png` / `benchmarks/recall*.png` plots.
+The 100,000-vector benchmark is not yet part of the committed evidence.
+
 The memory columns are estimates of buffers owned by the index implementations. They do not include all allocator metadata, the storage hash map, process overhead or operating-system page cache. Benchmark numbers depend on the computer and compiler; rerun on the machine used for your presentation and report its specifications.
 
 ## Small document retrieval example
