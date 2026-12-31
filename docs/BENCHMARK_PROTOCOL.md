@@ -41,7 +41,8 @@ python3 benchmarks/run_benchmarks.py \
     --sizes 1000,10000,100000 \
     --dimensions 128 \
     --queries 20 \
-    --repeats 3
+    --repeats 3 \
+    --output benchmarks/scaling/results.csv
 ```
 
 To include 256-dimensional experiments:
@@ -52,7 +53,8 @@ python3 benchmarks/run_benchmarks.py \
     --sizes 1000,10000 \
     --dimensions 128,256 \
     --queries 20 \
-    --repeats 3
+    --repeats 3 \
+    --output benchmarks/extended/results.csv
 ```
 
 The runner writes one raw CSV per repetition, an aggregated CSV at the
