@@ -29,6 +29,7 @@ private:
     std::size_t tables_;
     std::size_t bits_;
     std::uint64_t built_version_{0};
+    bool built_{false};
     std::vector<std::vector<std::vector<float>>> planes_;
     std::vector<std::unordered_map<std::uint64_t, std::vector<VectorId>>> buckets_;
 
