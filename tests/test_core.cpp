@@ -68,6 +68,27 @@ int main() {
             CHECK(threw);
         }
 
+        // Move operations preserve storage versions and contents.
+        vf::VectorStorage move_source(2);
+        move_source.insert(1, {1.0f, 0.0f});
+        move_source.insert(2, {0.0f, 1.0f});
+        const auto move_version = move_source.version();
+        vf::VectorStorage move_constructed(std::move(move_source));
+        CHECK(move_constructed.version() == move_version);
+        CHECK(move_constructed.size() == 2);
+        CHECK(move_source.version() == 0);
+        vf::VectorStorage move_assigned(1);
+        move_assigned.insert(99, {1.0f});
+        move_assigned = std::move(move_constructed);
+        CHECK(move_assigned.version() == move_version);
+        CHECK(move_assigned.size() == 2);
+        CHECK(move_constructed.version() == 0);
+
+        // Snapshot records and version are captured as one consistent state.
+        const auto atomic_snapshot = move_assigned.snapshot_with_version();
+        CHECK(atomic_snapshot.version == move_assigned.version());
+        CHECK(atomic_snapshot.records.size() == move_assigned.size());
+
         vf::VectorStorage database(3);
         database.bulk_insert({
             {10, {1, 0, 0}}, {11, {0.9f, 0.1f, 0}},
