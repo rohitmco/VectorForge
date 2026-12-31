@@ -171,14 +171,27 @@ python3 benchmarks/run_benchmarks.py \
 
 The script writes raw run CSVs, an aggregated `results.csv`, a latency comparison plot and a Recall@10 plot. Each query set is generated from a fixed random seed. Exact search provides the ground truth. Recall@10 is the number of returned approximate IDs that also occur in the exact Top-10, divided by 10.
 
-The committed benchmark evidence covers 1,000 and 10,000 vectors at 128D and
-256D, with 20 queries and three repetitions per configuration. One additional
-100,000 × 128D run (20 queries, HNSW efSearch=64) is committed as
-`benchmarks/raw_n100000_d128_r1.csv`. This 100k result is a single run and is
-not yet included in the aggregate or plots. See `benchmarks/results.csv` for
-the 1k/10k aggregate, the `benchmarks/raw_n*_d*_r*.csv` files for individual
-runs, and the `benchmarks/latency_comparison*.png` /
-`benchmarks/recall*.png` plots.
+The repository contains two benchmark series; keep their environments and
+aggregates distinct when comparing them.
+
+- The original 1k/10k series covers 128D and 256D, with 20 queries and three
+  repetitions per configuration. Its aggregate is `benchmarks/results.csv`
+  and its plots are `benchmarks/latency_comparison*.png` and
+  `benchmarks/recall*.png`.
+- The scaling series covers 1k, 10k and 100k at 128D, with 20 queries and
+  three repetitions per size. Its aggregate is
+  `benchmarks/scaling/results.csv`; raw runs and plots are in
+  `benchmarks/scaling/`.
+- The 10k HNSW efSearch sweep is in `benchmarks/sweeps/hnsw_ef_10k.csv`
+  with a recall/latency plot in `benchmarks/sweeps/`.
+- `benchmarks/raw_n100000_d128_r1.csv` is an earlier standalone 100k run.
+  It is separate from the three-run scaling series and should not be mixed
+  into that aggregate.
+
+The scaling series' 100k HNSW result is 0.693 ms average latency at
+Recall@10 0.225 for efSearch=64. The 10k sweep reaches Recall@10 1.000 at
+efSearch=512 with 0.982 ms average latency, compared with 1.466 ms exact
+search. These are measured observations, not universal performance guarantees.
 
 The memory columns are estimates of buffers owned by the index implementations. They do not include all allocator metadata, the storage hash map, process overhead or operating-system page cache. Benchmark numbers depend on the computer and compiler; rerun on the machine used for your presentation and report its specifications.
 
