@@ -62,6 +62,7 @@ void LSHIndex::build(const VectorStorage& storage) {
         }
     }
     built_version_ = snapshot.version;
+    built_ = true;
 }
 
 std::vector<SearchResult> LSHIndex::search(const VectorStorage& storage,
@@ -69,6 +70,7 @@ std::vector<SearchResult> LSHIndex::search(const VectorStorage& storage,
                                            std::size_t k,
                                            Metric metric) const {
     validate_vector(query, dimension_);
+    if (!built_) throw std::logic_error("LSH index has not been built");
     if (storage.version() != built_version_) {
         throw std::runtime_error("LSH index is stale: rebuild required");
     }
@@ -123,6 +125,7 @@ std::size_t LSHIndex::memory_bytes() const noexcept {
 }
 
 void LSHIndex::save(const std::filesystem::path& path) const {
+    if (!built_) throw std::logic_error("cannot save an unbuilt LSH index");
     std::ofstream out(path, std::ios::binary);
     if (!out) throw std::runtime_error("cannot open LSH output file");
     const std::uint64_t magic = 0x56464c5348303031ULL;
@@ -191,6 +194,7 @@ void LSHIndex::load(const std::filesystem::path& path) {
     planes_ = std::move(planes);
     buckets_ = std::move(buckets);
     built_version_ = built_version;
+    built_ = true;
 }
 
 } // namespace vf
