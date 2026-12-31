@@ -7,9 +7,10 @@ using a fixed seed. Results are repeatable for a given source revision,
 compiler, build configuration, and machine, but timings can differ across
 hardware and operating systems.
 
-The default assignment-scale experiment uses 128 dimensions and 1,000,
-10,000 and 100,000 vectors. Additional 256-dimensional runs can be requested
-explicitly.
+The committed benchmark evidence currently covers 1,000 and 10,000 vectors
+at 128 and 256 dimensions. Each configuration has 20 queries and three
+repetitions, with HNSW efSearch=64. A 100,000-vector run remains a planned
+extension and is not part of the checked-in evidence.
 
 ## Measurements
 
@@ -65,9 +66,11 @@ In particular, record HNSW M, efConstruction and efSearch; do not assume a
 construction visit budget or cite older parameter values unless they are
 present in the exact source revision being benchmarked.
 
-The checked-in `results/benchmark-mac-1000x128.csv` is one 1,000 × 128D,
-20-query result. It should not be described as a three-run average unless the
-raw repetitions supporting that average are also committed.
+The checked-in aggregate is `benchmarks/results.csv`; the twelve
+`benchmarks/raw_n*_d*_r*.csv` files preserve the three individual repetitions
+for each of the four committed configurations (1k/10k × 128D/256D). The
+runner's aggregate values should be checked against these raw files before
+publishing claims. The 100k experiment has not yet been committed.
 
 ## Interpreting memory
 
