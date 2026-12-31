@@ -7,10 +7,13 @@ using a fixed seed. Results are repeatable for a given source revision,
 compiler, build configuration, and machine, but timings can differ across
 hardware and operating systems.
 
-The committed benchmark evidence covers 1,000 and 10,000 vectors at 128 and
-256 dimensions, each with 20 queries and three repetitions, plus one
-100,000 × 128D run with 20 queries and HNSW efSearch=64. The 100k run is
-currently a single raw observation, not a three-run aggregate.
+Two separate benchmark series are committed. The original series covers
+1,000 and 10,000 vectors at 128D and 256D, with 20 queries and three
+repetitions per configuration. The scaling series covers 1,000, 10,000 and
+100,000 vectors at 128D, also with 20 queries and three repetitions per
+configuration. A separate 10k HNSW efSearch sweep evaluates efSearch values
+64, 128, 256 and 512. Keep the two series' aggregates separate because they
+come from different executions.
 
 ## Measurements
 
@@ -66,12 +69,14 @@ In particular, record HNSW M, efConstruction and efSearch; do not assume a
 construction visit budget or cite older parameter values unless they are
 present in the exact source revision being benchmarked.
 
-The checked-in aggregate is `benchmarks/results.csv`; the twelve
-`benchmarks/raw_n*_d*_r*.csv` files preserve the three individual repetitions
-for each of the four 1k/10k configurations (128D/256D). The 100k observation
-is in `benchmarks/raw_n100000_d128_r1.csv`. It is not included in the current
-aggregate or plots. Repeat the 100k run and regenerate the aggregate/plots
-before reporting a stable multi-run 100k result.
+The original-series aggregate is `benchmarks/results.csv`, with twelve raw
+repetitions for the four 1k/10k configurations (128D/256D). The scaling-series
+aggregate is `benchmarks/scaling/results.csv`, with nine raw repetitions
+covering 1k/10k/100k at 128D and plots in `benchmarks/scaling/`. The HNSW
+parameter sweep is `benchmarks/sweeps/hnsw_ef_10k.csv`; it records the
+10k × 128D results for efSearch 64, 128, 256 and 512. The earlier standalone
+`benchmarks/raw_n100000_d128_r1.csv` is a separate observation and must not
+be folded into either aggregate.
 
 ## Interpreting memory
 
