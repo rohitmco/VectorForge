@@ -25,7 +25,8 @@ void IVFIndex::build(const VectorStorage& storage) {
         throw std::invalid_argument("dimension mismatch");
     }
 
-    auto records = storage.snapshot();
+    auto snapshot = storage.snapshot_with_version();
+    auto records = std::move(snapshot.records);
     if (records.empty()) {
         throw std::invalid_argument("cannot build IVF on empty storage");
     }
@@ -93,7 +94,7 @@ void IVFIndex::build(const VectorStorage& storage) {
         }
         lists_[best_cluster].push_back(record.id);
     }
-    built_version_ = storage.version();
+    built_version_ = snapshot.version;
 }
 
 std::vector<SearchResult> IVFIndex::search(const VectorStorage& storage,
