@@ -49,6 +49,25 @@ int main() {
         catch (const std::invalid_argument&) { threw = true; }
         CHECK(threw);
 
+        // Public metric functions must reject NaN and Inf inputs.
+        const float qnan = std::numeric_limits<float>::quiet_NaN();
+        for (const float bad : {qnan, std::numeric_limits<float>::infinity()}) {
+            threw = false;
+            try { (void)vf::dot_product({bad, 0.0f}, {1.0f, 0.0f}); }
+            catch (const std::invalid_argument&) { threw = true; }
+            CHECK(threw);
+
+            threw = false;
+            try { (void)vf::euclidean_distance({bad, 0.0f}, {1.0f, 0.0f}); }
+            catch (const std::invalid_argument&) { threw = true; }
+            CHECK(threw);
+
+            threw = false;
+            try { (void)vf::cosine_similarity({bad, 0.0f}, {1.0f, 0.0f}); }
+            catch (const std::invalid_argument&) { threw = true; }
+            CHECK(threw);
+        }
+
         vf::VectorStorage database(3);
         database.bulk_insert({
             {10, {1, 0, 0}}, {11, {0.9f, 0.1f, 0}},
