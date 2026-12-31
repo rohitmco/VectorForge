@@ -156,7 +156,8 @@ python3 benchmarks/run_benchmarks.py \
     --sizes 1000,10000,100000 \
     --dimensions 128 \
     --queries 20 \
-    --repeats 3
+    --repeats 3 \
+    --output benchmarks/scaling/results.csv
 ```
 
 To check a second dimension:
@@ -166,7 +167,9 @@ python3 benchmarks/run_benchmarks.py \
     --binary ./build/vf_benchmark \
     --sizes 1000,10000 \
     --dimensions 128,256 \
-    --queries 20
+    --queries 20 \
+    --repeats 3 \
+    --output benchmarks/extended/results.csv
 ```
 
 The script writes raw run CSVs, an aggregated `results.csv`, a latency comparison plot and a Recall@10 plot. Each query set is generated from a fixed random seed. Exact search provides the ground truth. Recall@10 is the number of returned approximate IDs that also occur in the exact Top-10, divided by 10.
