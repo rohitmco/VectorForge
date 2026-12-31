@@ -18,18 +18,17 @@ the repository; do not treat uncommitted local output as submission evidence.
 | macOS and Ubuntu CI | Verified on latest reported run | GitHub Actions CI |
 | Python feature-hashed retrieval example | Implemented | `application/semantic_search.py` |
 | Benchmark executable and runner | Implemented | `benchmarks/benchmark.cpp`, `benchmarks/run_benchmarks.py` |
-| Committed benchmark evidence | Verified | `benchmarks/results.csv` plus 12 raw repetition CSVs for 1k/10k × 128D/256D |
-| 100k benchmark evidence | Outstanding | No 100k raw or aggregate result is committed; do not claim it is complete |
+| Committed benchmark evidence | Verified | `benchmarks/results.csv`, 12 raw repetitions for 1k/10k × 128D/256D, plus `benchmarks/raw_n100000_d128_r1.csv` |
+| 100k × 128D benchmark | Partially verified | One raw run committed (`raw_n100000_d128_r1.csv`); repeat runs and aggregate/plots remain outstanding |
 | Benchmark plots | Verified | `benchmarks/latency_comparison*.png`, `benchmarks/recall*.png` |
 | Project report | Updated draft | `docs/PROJECT_REPORT.md` |
 | Demo recording | Outstanding manual task | Follow `docs/DEMO_SCRIPT.md` |
 
 ## Before submission
 
-1. If the assignment explicitly requires 100k-vector results, run the 100k
-   experiment, inspect its raw repetitions and aggregate, then commit the
-   evidence and update the report. Current evidence covers 1k and 10k at
-   128D and 256D only.
+1. Repeat the 100k × 128D benchmark (currently one raw run only), then update
+   `benchmarks/results.csv` and regenerate plots if the assignment expects
+   repeated-run aggregate evidence.
 2. Review the implementation and be prepared to explain IVF, HNSW, LSH,
    persistence, benchmark methodology, and measured trade-offs.
 3. Record the actual project demonstration video and submit it through the
