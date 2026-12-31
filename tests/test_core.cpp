@@ -239,7 +239,50 @@ int main() {
         CHECK(r_high >= r_low);
         CHECK(r_high >= 0.8);
 
-        // Issue 2: HNSW recall on clustered data (5,000 vectors, 32D, 20 clusters).
+        // Problem 2 regression: 5,000 vectors, 32D, 20 clusters (centres 10*N(0,1), noise N(0,1), seed 1),
+        // 100 independent queries, M=12, efConstruction=100, efSearch=64: L2 >= 0.93, Cosine >= 0.97.
+        {
+            std::mt19937 gen(1);
+            std::normal_distribution<float> center_dist(0.0f, 10.0f);
+            std::normal_distribution<float> noise_dist(0.0f, 1.0f);
+            std::vector<std::vector<float>> centers(20, std::vector<float>(32));
+            for (auto& c : centers) {
+                for (float& v : c) v = center_dist(gen);
+            }
+            vf::VectorStorage cdb(32);
+            std::vector<vf::VectorRecord> crecs;
+            crecs.reserve(5000);
+            for (std::size_t i = 0; i < 5000; ++i) {
+                const auto& c = centers[i % 20];
+                std::vector<float> v(32);
+                for (std::size_t d = 0; d < 32; ++d) v[d] = c[d] + noise_dist(gen);
+                crecs.push_back({i + 1, std::move(v)});
+            }
+            cdb.bulk_insert(std::move(crecs));
+
+            std::vector<std::vector<float>> cqueries(100, std::vector<float>(32));
+            for (std::size_t q = 0; q < 100; ++q) {
+                const auto& c = centers[q % 20];
+                for (std::size_t d = 0; d < 32; ++d) cqueries[q][d] = c[d] + noise_dist(gen);
+            }
+
+            for (const auto metric : {vf::Metric::Euclidean, vf::Metric::Cosine}) {
+                vf::HNSWIndex chnsw(32, 12, 100, 17);
+                chnsw.build(cdb, metric);
+                double total_recall = 0.0;
+                for (const auto& q : cqueries) {
+                    const auto exact_res = vf::brute_force_search(cdb, q, 10, metric);
+                    const auto approx_res = chnsw.search(cdb, q, 10, 64, metric);
+                    total_recall += recall_at_k(exact_res, approx_res);
+                }
+                const double avg_recall = total_recall / 100.0;
+                if (metric == vf::Metric::Euclidean) {
+                    CHECK(avg_recall >= 0.93);
+                } else {
+                    CHECK(avg_recall >= 0.97);
+                }
+            }
+        }
         {
             std::mt19937 gen(12345);
             std::normal_distribution<float> center_dist(0.0f, 5.0f);

@@ -175,12 +175,15 @@ void HNSWIndex::build(const VectorStorage& storage, Metric metric) {
         for (int current_level = connect_top; current_level >= 0; --current_level) {
             const auto nearest = search_layer(storage, query_record, {current_entry},
                                               ef_construction_, current_level, metric_);
-            const std::size_t limit = current_level == 0 ? 2 * M_ : M_;
             auto& new_links = nodes_[new_index].links[current_level];
-            for (std::size_t i = 0; i < std::min(limit, nearest.size()); ++i) {
-                const auto neighbour = nearest[i].second;
-                if (neighbour == new_index) continue;
-                new_links.push_back(neighbour);
+            for (const auto& [cand_score, neighbour] : nearest) {
+                (void)cand_score;
+                if (neighbour != new_index) {
+                    new_links.push_back(neighbour);
+                }
+            }
+            prune_neighbours(storage, new_index, current_level, metric_);
+            for (const auto neighbour : new_links) {
                 auto& rev_links = nodes_[neighbour].links[current_level];
                 if (std::find(rev_links.begin(), rev_links.end(), new_index) == rev_links.end()) {
                     rev_links.push_back(new_index);
