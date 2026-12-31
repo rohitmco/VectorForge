@@ -98,6 +98,8 @@ void HNSWIndex::prune_neighbours(const VectorStorage& storage,
     std::sort(ranked.rbegin(), ranked.rend());
     links.clear();
 
+    std::vector<std::size_t> discarded;
+    discarded.reserve(ranked.size());
     for (const auto& [s, n] : ranked) {
         if (links.size() >= cap) break;
         if (std::find(links.begin(), links.end(), n) != links.end()) continue;
@@ -110,7 +112,16 @@ void HNSWIndex::prune_neighbours(const VectorStorage& storage,
             }
         }
 
-        if (diverse) links.push_back(n);
+        if (diverse) {
+            links.push_back(n);
+        } else {
+            discarded.push_back(n);
+        }
+    }
+    // Keep closest pruned connections if diversity filtering left fewer than cap.
+    for (const auto n : discarded) {
+        if (links.size() >= cap) break;
+        links.push_back(n);
     }
 }
 

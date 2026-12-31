@@ -219,7 +219,45 @@ int main() {
         CHECK(r_high >= r_low);
         CHECK(r_high >= 0.8);
 
-        // Issue 1: Stale HNSW index after erase + reinsert of the same ID must be rejected.
+        // Issue 2: HNSW recall on clustered data (5,000 vectors, 32D, 20 clusters).
+        {
+            std::mt19937 gen(12345);
+            std::normal_distribution<float> center_dist(0.0f, 5.0f);
+            std::normal_distribution<float> noise_dist(0.0f, 0.3f);
+            std::vector<std::vector<float>> centers(20, std::vector<float>(32));
+            for (auto& c : centers) {
+                for (float& v : c) v = center_dist(gen);
+            }
+            vf::VectorStorage clustered(32);
+            std::vector<vf::VectorRecord> crecs;
+            crecs.reserve(5000);
+            for (std::size_t i = 0; i < 5000; ++i) {
+                const auto& c = centers[i % 20];
+                std::vector<float> v(32);
+                for (std::size_t d = 0; d < 32; ++d) {
+                    v[d] = c[d] + noise_dist(gen);
+                }
+                crecs.push_back({i + 1, std::move(v)});
+            }
+            clustered.bulk_insert(std::move(crecs));
+
+            for (const auto metric : {vf::Metric::Cosine, vf::Metric::Euclidean}) {
+                vf::HNSWIndex chnsw(32, 12, 100, 17);
+                chnsw.build(clustered, metric);
+                std::size_t self_hits = 0;
+                const auto snap = clustered.snapshot();
+                for (std::size_t i = 0; i < 200; ++i) {
+                    const auto res = chnsw.search(clustered, snap[i].values, 10, 200, metric);
+                    for (const auto& r : res) {
+                        if (r.id == snap[i].id) {
+                            ++self_hits;
+                            break;
+                        }
+                    }
+                }
+                CHECK(self_hits >= 190);
+            }
+        }
         {
             vf::VectorStorage stale_db(3);
             stale_db.insert(10, {1.0f, 0.0f, 0.0f});
