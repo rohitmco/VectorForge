@@ -155,34 +155,44 @@ At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clust
 
 ---
 
-## 17. Actual Benchmark Results
+## 17. Committed Benchmark Evidence
 
-From `benchmarks/results.csv` (128 dimensions, 20 queries, `efSearch = 64`, averaged over 3 runs):
+The repository currently contains one directly verifiable benchmark result at
+`results/benchmark-mac-1000x128.csv`. It records 1,000 vectors, 128 dimensions,
+20 queries, and the following measurements:
 
-| Vectors | Exact Avg (ms) | IVF Avg (ms) | HNSW Avg (ms) | LSH Avg (ms) | IVF Recall@10 | HNSW Recall@10 | LSH Recall@10 |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1,000 | 0.283 | 0.124 | 0.229 | 0.061 | 0.530 | 0.960 | 0.170 |
-| 10,000 | 2.793 | 1.123 | 0.522 | 0.364 | 0.440 | 0.340 | 0.245 |
-| 100,000 | 32.181 | 14.284 | 0.817 | 3.963 | 0.515 | 0.060 | 0.235 |
+| Metric | Exact | IVF | HNSW | LSH |
+|---|---:|---:|---:|---:|
+| Average query latency (ms) | 0.141425 | 0.0656144 | 0.348569 | 0.0274126 |
+| p95 query latency (ms) | 0.142166 | 0.073 | 0.367417 | 0.030459 |
 
-Build times and estimated memory from `benchmarks/results.csv`:
+Recall@10 against exact cosine Top-10:
 
-| Vectors | IVF Build (ms) | HNSW Build (ms) | LSH Build (ms) | Raw Bytes | IVF Bytes | HNSW Bytes | LSH Bytes |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1,000 | 16.48 | 218.16 | 30.51 | 512,000 | 20,624 | 773,040 | 389,696 |
-| 10,000 | 165.24 | 4,149.95 | 310.30 | 5,120,000 | 131,840 | 8,128,920 | 2,049,920 |
-| 100,000 | 1,571.29 | 56,829.97 | 2,997.14 | 51,200,000 | 1,057,536 | 78,893,328 | 18,657,280 |
+| Index | Recall@10 |
+|---|---:|
+| IVF | 0.53 |
+| HNSW | 1.00 |
+| LSH | 0.17 |
 
----
+Build times (ms): storage 0.071792, IVF 6.65479, HNSW 92.5902, LSH 10.3042.
+Estimated index-owned memory: raw vectors 512,000 bytes, IVF 20,624 bytes,
+HNSW 871,608 bytes, LSH 389,696 bytes. Index memory values are estimates,
+not process RSS.
+
+These are the values in the committed CSV, not a claim of repeated-run
+averages. The broader 10k/100k and 256-dimensional result tables previously
+described in this report are omitted until their raw and aggregated evidence
+is committed and checked in. Re-run the benchmark protocol before making
+cross-size or cross-platform performance claims.
 
 ## 18. Algorithm Comparison
 
-- **Exact:** 100% recall, zero index build/memory overhead, but $O(ND)$ latency (32.18 ms at 100k).
-- **IVF:** Fast build (1.57 s at 100k) and low memory (~1.06 MB), moderate recall (~0.44–0.53) with 16 clusters / 4 probes.
-- **HNSW:** Lowest query latency at 100k (0.817 ms, ~39× faster than exact), but higher build time and memory (~78.9 MB). At `efSearch=64` in 128-D Gaussian space, recall drops with $N$; increasing `efSearch` (e.g., to 128–256) trades latency for higher recall.
-- **LSH:** Fast queries and simple structure, but lower recall (0.17–0.245) on random 128-D Gaussian vectors.
-
----
+For the single committed 1,000 × 128D experiment, HNSW returned exact Top-10
+(Recall@10 = 1.00) but had higher average query latency than exact search in
+this run. IVF and LSH had lower measured query latency but lower recall.
+These results illustrate a latency/recall trade-off for this particular
+dataset and configuration; they should not be generalized to larger datasets
+without additional committed measurements.
 
 ## 19. Technical Challenges and Solutions
 
