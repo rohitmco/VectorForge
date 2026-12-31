@@ -157,12 +157,16 @@ At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clust
 
 ## 17. Committed Benchmark Evidence
 
-The repository contains a reproducible benchmark set for 1,000 and 10,000
-vectors at both 128 and 256 dimensions. Each configuration uses 20 queries,
-three raw repetitions, and HNSW efSearch=64. The committed files are:
+The repository contains three-repetition benchmark sets for 1,000 and 10,000
+vectors at both 128 and 256 dimensions, plus an additional 100,000 × 128D
+benchmark run. All configurations use 20 queries and HNSW efSearch=64. The
+100k result currently has one committed raw repetition, not a three-run
+aggregate. The committed files are:
 
 - Aggregated measurements: `benchmarks/results.csv`
-- Twelve raw run files: `benchmarks/raw_n{1000,10000}_d{128,256}_r{1,2,3}.csv`
+- Twelve raw run files for the 1k/10k configurations:
+  `benchmarks/raw_n{1000,10000}_d{128,256}_r{1,2,3}.csv`
+- One 100k raw run: `benchmarks/raw_n100000_d128_r1.csv`
 - Latency plots: `benchmarks/latency_comparison.png`,
   `benchmarks/latency_comparison_d128.png`,
   `benchmarks/latency_comparison_d256.png`
@@ -185,9 +189,17 @@ index-owned memory. The raw files preserve the individual repetitions so the
 aggregates can be independently checked. These are machine-specific timings;
 do not generalize them to other hardware or compilers.
 
-The 100,000-vector benchmark has **not** been run and committed in this
-evidence set. Do not claim 100k performance or recall results until its raw
-repetitions and aggregate have been generated, checked, and committed.
+The additional 100,000 × 128D run records: exact/IVF/HNSW/LSH average query
+latencies of 19.6583/11.3601/0.708719/3.22444 ms; p95 latencies of
+22.5634/12.8559/0.958459/3.77671 ms; and Recall@10 of 1.000 (exact),
+0.400 (IVF), 0.225 (HNSW), and 0.235 (LSH). Build times are 13.3185 ms
+(storage), 1,600.42 ms (IVF), 151,513 ms (HNSW), and 2,939.28 ms (LSH).
+Raw vector storage is 51,200,000 bytes; estimated index-owned memory is
+1,057,536 bytes (IVF), 173,800,008 bytes (HNSW), and 18,657,280 bytes
+(LSH). These values are from the single committed file
+`benchmarks/raw_n100000_d128_r1.csv`, not a repeated-run average. The
+existing `benchmarks/results.csv` and plots still aggregate/show the 1k/10k
+experiments; they do not yet include the 100k run.
 
 ## 18. Algorithm Comparison
 
@@ -220,7 +232,7 @@ Building VectorForge from scratch clarified how ANN data structures trade build 
 ## 21. Limitations and Future Improvements
 
 - IVF uses random initial centroids; K-means++ would improve cluster quality.
-- 100k-vector recall and latency have not yet been measured in the committed benchmark set; avoid making scale claims until that experiment is run.
+- The 100k × 128D result is currently one run only; repeat it before treating its timings or recall as stable estimates.
 - Binary persistence uses native host endianness without collection checksums.
 - `application/semantic_search.py` uses feature hashing rather than a learned embedding model.
 
