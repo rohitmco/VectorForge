@@ -17,6 +17,8 @@ VectorStorage::VectorStorage(VectorStorage&& other) noexcept
     : dimension_(other.dimension_) {
     std::unique_lock lock(other.mutex_);
     records_ = std::move(other.records_);
+    version_ = other.version_;
+    other.version_ = 0;
 }
 
 VectorStorage& VectorStorage::operator=(VectorStorage&& other) noexcept {
@@ -24,6 +26,8 @@ VectorStorage& VectorStorage::operator=(VectorStorage&& other) noexcept {
         std::scoped_lock lock(mutex_, other.mutex_);
         dimension_ = other.dimension_;
         records_ = std::move(other.records_);
+        version_ = other.version_;
+        other.version_ = 0;
     }
     return *this;
 }
@@ -86,16 +90,21 @@ std::optional<VectorRecord> VectorStorage::get(VectorId id) const {
 }
 
 std::vector<VectorRecord> VectorStorage::snapshot() const {
+    return snapshot_with_version().records;
+}
+
+StorageSnapshot VectorStorage::snapshot_with_version() const {
     std::shared_lock lock(mutex_);
-    std::vector<VectorRecord> result;
-    result.reserve(records_.size());
+    StorageSnapshot result;
+    result.version = version_;
+    result.records.reserve(records_.size());
 
     for (const auto& [id, record] : records_) {
         (void)id;
-        result.push_back(record);
+        result.records.push_back(record);
     }
-    // Sort by ID so snapshot() order is deterministic across standard libraries.
-    std::sort(result.begin(), result.end(),
+    // Sort by ID so snapshot order is deterministic across standard libraries.
+    std::sort(result.records.begin(), result.records.end(),
               [](const VectorRecord& a, const VectorRecord& b) { return a.id < b.id; });
     return result;
 }
