@@ -157,42 +157,51 @@ At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clust
 
 ## 17. Committed Benchmark Evidence
 
-The repository currently contains one directly verifiable benchmark result at
-`results/benchmark-mac-1000x128.csv`. It records 1,000 vectors, 128 dimensions,
-20 queries, and the following measurements:
+The repository contains a reproducible benchmark set for 1,000 and 10,000
+vectors at both 128 and 256 dimensions. Each configuration uses 20 queries,
+three raw repetitions, and HNSW efSearch=64. The committed files are:
 
-| Metric | Exact | IVF | HNSW | LSH |
-|---|---:|---:|---:|---:|
-| Average query latency (ms) | 0.141425 | 0.0656144 | 0.348569 | 0.0274126 |
-| p95 query latency (ms) | 0.142166 | 0.073 | 0.367417 | 0.030459 |
+- Aggregated measurements: `benchmarks/results.csv`
+- Twelve raw run files: `benchmarks/raw_n{1000,10000}_d{128,256}_r{1,2,3}.csv`
+- Latency plots: `benchmarks/latency_comparison.png`,
+  `benchmarks/latency_comparison_d128.png`,
+  `benchmarks/latency_comparison_d256.png`
+- Recall plots: `benchmarks/recall.png`, `benchmarks/recall_d128.png`,
+  `benchmarks/recall_d256.png`
 
-Recall@10 against exact cosine Top-10:
+The table below reports mean query latency (ms) and Recall@10 from the
+three-run aggregate. Exact search is the ground-truth baseline.
 
-| Index | Recall@10 |
-|---|---:|
-| IVF | 0.53 |
-| HNSW | 1.00 |
-| LSH | 0.17 |
+| Dataset | Exact avg | IVF avg | HNSW avg | LSH avg | IVF recall | HNSW recall | LSH recall |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1k × 128D | 0.143 | 0.071 | 0.114 | 0.045 | 0.505 | 0.985 | 0.170 |
+| 10k × 128D | 1.493 | 0.791 | 0.254 | 0.271 | 0.445 | 0.550 | 0.245 |
+| 1k × 256D | 0.289 | 0.194 | 0.221 | 0.083 | 0.650 | 0.965 | 0.145 |
+| 10k × 256D | 3.037 | 1.509 | 0.483 | 0.381 | 0.510 | 0.465 | 0.150 |
 
-Build times (ms): storage 0.071792, IVF 6.65479, HNSW 92.5902, LSH 10.3042.
-Estimated index-owned memory: raw vectors 512,000 bytes, IVF 20,624 bytes,
-HNSW 871,608 bytes, LSH 389,696 bytes. Index memory values are estimates,
-not process RSS.
+All four configurations use 20 queries per run and HNSW efSearch=64. The
+aggregated CSV also records p95 query latency, build times, and estimated
+index-owned memory. The raw files preserve the individual repetitions so the
+aggregates can be independently checked. These are machine-specific timings;
+do not generalize them to other hardware or compilers.
 
-These are the values in the committed CSV, not a claim of repeated-run
-averages. The broader 10k/100k and 256-dimensional result tables previously
-described in this report are omitted until their raw and aggregated evidence
-is committed and checked in. Re-run the benchmark protocol before making
-cross-size or cross-platform performance claims.
+The 100,000-vector benchmark has **not** been run and committed in this
+evidence set. Do not claim 100k performance or recall results until its raw
+repetitions and aggregate have been generated, checked, and committed.
 
 ## 18. Algorithm Comparison
 
-For the single committed 1,000 × 128D experiment, HNSW returned exact Top-10
-(Recall@10 = 1.00) but had higher average query latency than exact search in
-this run. IVF and LSH had lower measured query latency but lower recall.
-These results illustrate a latency/recall trade-off for this particular
-dataset and configuration; they should not be generalized to larger datasets
-without additional committed measurements.
+At 10k × 128D, HNSW has the lowest measured average query latency among the
+four methods (0.254 ms), while its Recall@10 is 0.550. At 10k × 256D, LSH
+has the lowest average latency (0.381 ms), with Recall@10 of 0.150; HNSW
+records 0.483 ms and Recall@10 of 0.465. At 1k, HNSW recall is high
+(0.985 at 128D and 0.965 at 256D), while its query latency is not always
+lower than exact search. The results demonstrate that performance depends on
+dataset size, dimensionality, index parameters, and recall requirements.
+They should be interpreted as measurements of these generated Gaussian
+datasets, not universal rankings.
+
+`benchmarks/results.csv` is the source of the reported aggregate values.
 
 ## 19. Technical Challenges and Solutions
 
@@ -211,7 +220,7 @@ Building VectorForge from scratch clarified how ANN data structures trade build 
 ## 21. Limitations and Future Improvements
 
 - IVF uses random initial centroids; K-means++ would improve cluster quality.
-- HNSW `efSearch=64` yields low recall on 100k × 128-D Gaussian vectors; higher `efSearch` or tuned `M`/`efConstruction` is needed for high recall at scale.
+- 100k-vector recall and latency have not yet been measured in the committed benchmark set; avoid making scale claims until that experiment is run.
 - Binary persistence uses native host endianness without collection checksums.
 - `application/semantic_search.py` uses feature hashing rather than a learned embedding model.
 
