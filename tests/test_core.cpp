@@ -113,6 +113,12 @@ int main() {
         CHECK(hnsw.max_level() >= 0);
         CHECK(hnsw.memory_bytes() > 0);
 
+        vf::LSHIndex unbuilt_lsh(3, 8, 8);
+        threw = false;
+        try { (void)unbuilt_lsh.search(database, {1, 0, 0}, 3); }
+        catch (const std::logic_error&) { threw = true; }
+        CHECK(threw);
+
         vf::LSHIndex lsh(3, 8, 8);
         lsh.build(database);
         const auto lsh_before = lsh.search(database, {1, 0, 0}, 5);
