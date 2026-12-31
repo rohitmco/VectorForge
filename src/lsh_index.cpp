@@ -171,6 +171,10 @@ void LSHIndex::load(const std::filesystem::path& path) {
         for (auto& plane : planes[table]) {
             in.read(reinterpret_cast<char*>(plane.data()),
                     static_cast<std::streamsize>(dimension_ * sizeof(float)));
+            if (!in) throw std::runtime_error("truncated LSH plane data");
+            for (const float v : plane) {
+                if (!std::isfinite(v)) throw std::runtime_error("non-finite LSH plane value");
+            }
         }
         std::uint64_t bucket_count = 0;
         in.read(reinterpret_cast<char*>(&bucket_count), sizeof(bucket_count));

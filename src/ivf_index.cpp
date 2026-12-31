@@ -192,6 +192,10 @@ void IVFIndex::load(const std::filesystem::path& path) {
     for (std::size_t i = 0; i < count; ++i) {
         in.read(reinterpret_cast<char*>(centroids[i].data()),
                 static_cast<std::streamsize>(dimension_ * sizeof(float)));
+        if (!in) throw std::runtime_error("truncated IVF centroid data");
+        for (const float v : centroids[i]) {
+            if (!std::isfinite(v)) throw std::runtime_error("non-finite IVF centroid value");
+        }
         std::uint64_t list_size = 0;
         in.read(reinterpret_cast<char*>(&list_size), sizeof(list_size));
         if (!in || list_size > 100000000) throw std::runtime_error("invalid IVF list size");

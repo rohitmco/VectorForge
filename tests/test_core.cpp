@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <unordered_set>
@@ -309,6 +310,32 @@ int main() {
                     CHECK(avg_recall >= 0.97);
                 }
             }
+        }
+
+        // Corrupted/truncated persistence files must be rejected without corrupting live indexes.
+        {
+            const auto bad_file = folder / "vectorforge_corrupt.bin";
+            {
+                std::ofstream out(bad_file, std::ios::binary);
+                out << "BADMAGIC";
+            }
+
+            vf::IVFIndex ivf_bad(3, 2, 15);
+            threw = false;
+            try { ivf_bad.load(bad_file); } catch (const std::runtime_error&) { threw = true; }
+            CHECK(threw);
+
+            vf::HNSWIndex hnsw_bad(3, 3, 12, 17);
+            threw = false;
+            try { hnsw_bad.load(bad_file); } catch (const std::runtime_error&) { threw = true; }
+            CHECK(threw);
+
+            vf::LSHIndex lsh_bad(3, 8, 8);
+            threw = false;
+            try { lsh_bad.load(bad_file); } catch (const std::runtime_error&) { threw = true; }
+            CHECK(threw);
+
+            std::filesystem::remove(bad_file);
         }
         {
             std::mt19937 gen(12345);

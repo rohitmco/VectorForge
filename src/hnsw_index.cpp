@@ -328,6 +328,10 @@ void HNSWIndex::load(const std::filesystem::path& path) {
         node.values.resize(dimension_);
         in.read(reinterpret_cast<char*>(node.values.data()),
                 static_cast<std::streamsize>(dimension_ * sizeof(float)));
+        if (!in) throw std::runtime_error("truncated HNSW node data");
+        for (const float v : node.values) {
+            if (!std::isfinite(v)) throw std::runtime_error("non-finite HNSW node value");
+        }
         in.read(reinterpret_cast<char*>(&level), sizeof(level));
         if (!in || level < 0 || level > maximum) throw std::runtime_error("invalid HNSW node");
         node.level = level;
