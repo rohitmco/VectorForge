@@ -172,7 +172,7 @@ This is a simple feature-hashing demonstration, not a trained semantic embedding
 ## Limitations
 
 - IVF uses a basic Lloyd K-means implementation with random input-vector initial centroids. K-means++ and multiple restarts could improve clustering.
-- HNSW uses a bounded construction/search visit budget to keep runtime predictable. Recall depends strongly on M, efConstruction, efSearch and the dataset.
+- HNSW recall depends strongly on M, efConstruction, efSearch and the dataset.
 - Random-hyperplane LSH can return few candidates when matching buckets are sparse.
 - Binary formats use the host's native integer and float representation; they are intended for this project, not as a portable interchange standard.
 - Index files are tied to the vector collection used to build them; collection checksums are not currently stored.

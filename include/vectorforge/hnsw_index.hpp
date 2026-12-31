@@ -49,8 +49,7 @@ private:
         const std::vector<std::size_t>& entries,
         std::size_t ef,
         int level,
-        Metric metric,
-        std::size_t visit_multiplier = 8) const;
+        Metric metric) const;
 
     void prune_neighbours(const VectorStorage& storage,
                           std::size_t node_index,

@@ -27,8 +27,7 @@ std::vector<HNSWIndex::Candidate> HNSWIndex::search_layer(
     const std::vector<std::size_t>& entries,
     std::size_t ef,
     int level,
-    Metric metric,
-    std::size_t visit_multiplier) const {
+    Metric metric) const {
     // The candidate queue is ordered best-first. The result queue is ordered
     // worst-first so its top is the current distance/score threshold.
     (void)storage; // Nodes keep their vector values for fast index traversal.
@@ -48,7 +47,6 @@ std::vector<HNSWIndex::Candidate> HNSWIndex::search_layer(
 
     // Standard HNSW termination: stop when candidates are exhausted or the best
     // remaining candidate is worse than the worst element in the ef-sized result set.
-    (void)visit_multiplier;
     while (!candidates.empty()) {
         const auto current = candidates.top();
         candidates.pop();
@@ -176,7 +174,7 @@ void HNSWIndex::build(const VectorStorage& storage, Metric metric) {
         const int connect_top = std::min(level, max_level_);
         for (int current_level = connect_top; current_level >= 0; --current_level) {
             const auto nearest = search_layer(storage, query_record, {current_entry},
-                                              ef_construction_, current_level, metric_, 2);
+                                              ef_construction_, current_level, metric_);
             const std::size_t limit = current_level == 0 ? 2 * M_ : M_;
             auto& new_links = nodes_[new_index].links[current_level];
             for (std::size_t i = 0; i < std::min(limit, nearest.size()); ++i) {
@@ -238,7 +236,7 @@ std::vector<SearchResult> HNSWIndex::search(const VectorStorage& storage,
     }
 
     const auto candidates = search_layer(storage, query, {current_entry},
-                                         std::max(ef_search, k), 0, metric, 20);
+                                         std::max(ef_search, k), 0, metric);
     std::vector<SearchResult> results;
     results.reserve(std::min(k, candidates.size()));
     for (std::size_t i = 0; i < candidates.size() && results.size() < k; ++i) {
