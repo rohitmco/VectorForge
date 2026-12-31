@@ -39,7 +39,7 @@ Given a collection of $N$ fixed-dimensional vectors in $\mathbb{R}^D$ with uniqu
 4. Implement IVF (K-means), multilayer HNSW, and random-hyperplane LSH from scratch.
 5. Support binary save/load for collections and all three ANN index structures.
 6. Provide a C++ CLI (`vf_cli`), C++ library demo (`vectorforge_demo`), and a Python document retrieval example (`application/semantic_search.py`).
-7. Verify correctness with automated C++ tests (`vectorforge_tests`) and benchmark performance across the committed 1k and 10k datasets at 128D and 256D; 100k remains future work.
+7. Verify correctness with automated C++ tests (`vectorforge_tests`) and benchmark performance across 1k, 10k and 100k datasets at 128D, plus 1k and 10k datasets at 256D; a separate 10k HNSW efSearch sweep evaluates the recall/latency trade-off.
 
 ---
 
@@ -157,16 +157,23 @@ At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clust
 
 ## 17. Committed Benchmark Evidence
 
-The repository contains three-repetition benchmark sets for 1,000 and 10,000
-vectors at both 128 and 256 dimensions, plus an additional 100,000 × 128D
-benchmark run. All configurations use 20 queries and HNSW efSearch=64. The
-100k result currently has one committed raw repetition, not a three-run
-aggregate. The committed files are:
+The repository contains two distinct benchmark series. The original series
+has three repetitions for 1,000 and 10,000 vectors at both 128D and 256D.
+The scaling series has three repetitions for 1,000, 10,000 and 100,000
+vectors at 128D. Each uses 20 queries and HNSW efSearch=64. Do not combine
+values across the two series: they are separate benchmark executions and
+their measured timings differ. The committed files are:
 
 - Aggregated measurements: `benchmarks/results.csv`
 - Twelve raw run files for the 1k/10k configurations:
   `benchmarks/raw_n{1000,10000}_d{128,256}_r{1,2,3}.csv`
-- One 100k raw run: `benchmarks/raw_n100000_d128_r1.csv`
+- Scaling-series aggregate: `benchmarks/scaling/results.csv`
+- Nine scaling raw runs: `benchmarks/scaling/raw_n{1000,10000,100000}_d128_r{1,2,3}.csv`
+- Scaling plots: `benchmarks/scaling/latency_comparison.png` and
+  `benchmarks/scaling/recall.png`
+- 10k HNSW efSearch sweep: `benchmarks/sweeps/hnsw_ef_10k.csv`
+- Earlier standalone 100k run (separate from scaling series):
+  `benchmarks/raw_n100000_d128_r1.csv`
 - Latency plots: `benchmarks/latency_comparison.png`,
   `benchmarks/latency_comparison_d128.png`,
   `benchmarks/latency_comparison_d256.png`
@@ -189,17 +196,14 @@ index-owned memory. The raw files preserve the individual repetitions so the
 aggregates can be independently checked. These are machine-specific timings;
 do not generalize them to other hardware or compilers.
 
-The additional 100,000 × 128D run records: exact/IVF/HNSW/LSH average query
-latencies of 19.6583/11.3601/0.708719/3.22444 ms; p95 latencies of
-22.5634/12.8559/0.958459/3.77671 ms; and Recall@10 of 1.000 (exact),
-0.400 (IVF), 0.225 (HNSW), and 0.235 (LSH). Build times are 13.3185 ms
-(storage), 1,600.42 ms (IVF), 151,513 ms (HNSW), and 2,939.28 ms (LSH).
-Raw vector storage is 51,200,000 bytes; estimated index-owned memory is
-1,057,536 bytes (IVF), 173,800,008 bytes (HNSW), and 18,657,280 bytes
-(LSH). These values are from the single committed file
-`benchmarks/raw_n100000_d128_r1.csv`, not a repeated-run average. The
-existing `benchmarks/results.csv` and plots still aggregate/show the 1k/10k
-experiments; they do not yet include the 100k run.
+The scaling-series 100,000 × 128D three-run aggregate records average query
+latencies of 18.811 ms (exact), 10.421 ms (IVF), 0.693 ms (HNSW), and
+2.885 ms (LSH), with Recall@10 of 1.000, 0.400, 0.225, and 0.235,
+respectively. Its source is `benchmarks/scaling/results.csv`; the three
+individual repetitions are committed alongside it. A separate earlier
+standalone 100k run in `benchmarks/raw_n100000_d128_r1.csv` records
+different timings (19.6583/11.3601/0.708719/3.22444 ms) and is not part of
+the scaling aggregate. Keep these two experiments distinct.
 
 ## 18. Algorithm Comparison
 
@@ -232,7 +236,7 @@ Building VectorForge from scratch clarified how ANN data structures trade build 
 ## 21. Limitations and Future Improvements
 
 - IVF uses random initial centroids; K-means++ would improve cluster quality.
-- The 100k × 128D result is currently one run only; repeat it before treating its timings or recall as stable estimates.
+- Benchmark timings vary between separate executions even on nominally identical configurations; the original and scaling series are reported separately. The scaling series includes three 100k × 128D repetitions.
 - Binary persistence uses native host endianness without collection checksums.
 - `application/semantic_search.py` uses feature hashing rather than a learned embedding model.
 
