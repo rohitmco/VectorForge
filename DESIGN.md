@@ -8,7 +8,7 @@ VectorForge is a small C++20 vector search engine. It demonstrates how vectors c
 
 A record contains a 64-bit ID and a `std::vector<float>`. One storage object has a fixed dimension. `VectorStorage` uses an unordered map for ID lookup and a shared mutex for safe access to the collection. `get()` returns a copy rather than a pointer whose lifetime could outlive the lock. Bulk insertion validates the complete batch before changing the collection, preventing partial insertion on a bad row.
 
-A built ANN index is a snapshot of the collection. After changing the collection, rebuild its index. Search methods also check whether candidate IDs still exist in the supplied storage.
+A built ANN index is a snapshot of the collection. `VectorStorage` tracks a monotonic mutation `version()`, and IVF, HNSW, and LSH store that version at build time (and across save/load) so stale indexes are rejected with a "rebuild required" error if the collection changes.
 
 ## 3. Similarity functions
 
@@ -56,7 +56,7 @@ The graph implementation is a multilayer Hierarchical Navigable Small World inde
 - The new node connects to selected neighbours. Reverse links are added and pruned to limit node degree.
 - Query search greedily descends from the top layer, then runs a wider best-first search at layer zero using `efSearch`.
 
-To keep construction predictable on large datasets, the implementation also applies a visit budget proportional to the requested `ef` value. This is an engineering trade-off: it limits worst-case work but can lower recall. Increasing M, efConstruction and efSearch can improve graph quality at the cost of build time, memory and query time.
+Increasing M, efConstruction and efSearch improves graph quality and recall at the cost of build time, memory and query time.
 
 HNSW nodes keep a copy of their vector values. This avoids repeated hash-map lookups and vector copies during graph traversal. The extra memory is included in the HNSW index estimate.
 
@@ -94,7 +94,7 @@ The C++ tests cover metric calculations, invalid dimensions, atomic bulk inserti
 ## 12. Known limitations
 
 - IVF uses random centroid initialisation and fixed-iteration K-means.
-- HNSW's visit budget is a deliberate runtime/recall trade-off; parameters need tuning for each dataset.
+- HNSW recall depends on M, efConstruction, efSearch and the dataset distribution.
 - LSH can have sparse matching buckets.
 - Binary formats are native-endian and do not include checksums.
 - The text retrieval example uses feature hashing, not a pretrained embedding model.
