@@ -60,6 +60,7 @@ void LSHIndex::build(const VectorStorage& storage) {
             buckets_[table][signature].push_back(record.id);
         }
     }
+    built_version_ = storage.version();
 }
 
 std::vector<SearchResult> LSHIndex::search(const VectorStorage& storage,
@@ -67,6 +68,9 @@ std::vector<SearchResult> LSHIndex::search(const VectorStorage& storage,
                                            std::size_t k,
                                            Metric metric) const {
     validate_vector(query, dimension_);
+    if (storage.version() != built_version_) {
+        throw std::runtime_error("LSH index is stale: rebuild required");
+    }
     if (k == 0) {
         return {};
     }
@@ -126,6 +130,7 @@ void LSHIndex::save(const std::filesystem::path& path) const {
     out.write(reinterpret_cast<const char*>(&dimension), sizeof(dimension));
     out.write(reinterpret_cast<const char*>(&tables), sizeof(tables));
     out.write(reinterpret_cast<const char*>(&bits), sizeof(bits));
+    out.write(reinterpret_cast<const char*>(&built_version_), sizeof(built_version_));
     for (std::size_t table = 0; table < tables_; ++table) {
         for (const auto& plane : planes_[table]) {
             out.write(reinterpret_cast<const char*>(plane.data()),
@@ -146,11 +151,12 @@ void LSHIndex::save(const std::filesystem::path& path) const {
 void LSHIndex::load(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) throw std::runtime_error("cannot open LSH index file");
-    std::uint64_t magic = 0, dimension = 0, tables = 0, bits = 0;
+    std::uint64_t magic = 0, dimension = 0, tables = 0, bits = 0, built_version = 0;
     in.read(reinterpret_cast<char*>(&magic), sizeof(magic));
     in.read(reinterpret_cast<char*>(&dimension), sizeof(dimension));
     in.read(reinterpret_cast<char*>(&tables), sizeof(tables));
     in.read(reinterpret_cast<char*>(&bits), sizeof(bits));
+    in.read(reinterpret_cast<char*>(&built_version), sizeof(built_version));
     if (!in || magic != 0x56464c5348303031ULL || dimension != dimension_ ||
         tables != tables_ || bits != bits_) {
         throw std::runtime_error("invalid LSH index file or incompatible parameters");
@@ -183,6 +189,7 @@ void LSHIndex::load(const std::filesystem::path& path) {
     if (in.peek() != std::char_traits<char>::eof()) throw std::runtime_error("unexpected trailing LSH data");
     planes_ = std::move(planes);
     buckets_ = std::move(buckets);
+    built_version_ = built_version;
 }
 
 } // namespace vf

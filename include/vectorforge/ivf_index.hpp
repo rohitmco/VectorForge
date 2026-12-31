@@ -30,6 +30,7 @@ private:
     std::size_t clusters_;
     std::size_t iterations_;
     std::uint32_t seed_;
+    std::uint64_t built_version_{0};
     std::vector<std::vector<float>> centroids_;
     std::vector<std::vector<VectorId>> lists_;
 };

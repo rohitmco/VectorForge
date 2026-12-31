@@ -93,6 +93,7 @@ void IVFIndex::build(const VectorStorage& storage) {
         }
         lists_[best_cluster].push_back(record.id);
     }
+    built_version_ = storage.version();
 }
 
 std::vector<SearchResult> IVFIndex::search(const VectorStorage& storage,
@@ -103,6 +104,9 @@ std::vector<SearchResult> IVFIndex::search(const VectorStorage& storage,
     validate_vector(query, dimension_);
     if (centroids_.empty()) {
         throw std::logic_error("IVF index has not been built");
+    }
+    if (storage.version() != built_version_) {
+        throw std::runtime_error("IVF index is stale: rebuild required");
     }
     if (k == 0) {
         return {};
@@ -158,6 +162,7 @@ void IVFIndex::save(const std::filesystem::path& path) const {
     out.write(reinterpret_cast<const char*>(&magic), sizeof(magic));
     out.write(reinterpret_cast<const char*>(&dimension), sizeof(dimension));
     out.write(reinterpret_cast<const char*>(&count), sizeof(count));
+    out.write(reinterpret_cast<const char*>(&built_version_), sizeof(built_version_));
     for (std::size_t i = 0; i < centroids_.size(); ++i) {
         out.write(reinterpret_cast<const char*>(centroids_[i].data()),
                   static_cast<std::streamsize>(dimension_ * sizeof(float)));
@@ -171,10 +176,11 @@ void IVFIndex::save(const std::filesystem::path& path) const {
 void IVFIndex::load(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) throw std::runtime_error("cannot open IVF index file");
-    std::uint64_t magic = 0, dimension = 0, count = 0;
+    std::uint64_t magic = 0, dimension = 0, count = 0, built_version = 0;
     in.read(reinterpret_cast<char*>(&magic), sizeof(magic));
     in.read(reinterpret_cast<char*>(&dimension), sizeof(dimension));
     in.read(reinterpret_cast<char*>(&count), sizeof(count));
+    in.read(reinterpret_cast<char*>(&built_version), sizeof(built_version));
     if (!in || magic != 0x5646495646303031ULL || dimension != dimension_ ||
         count == 0 || count > clusters_ || count > 1000000) {
         throw std::runtime_error("invalid IVF index file or incompatible parameters");
@@ -195,6 +201,7 @@ void IVFIndex::load(const std::filesystem::path& path) {
     if (in.peek() != std::char_traits<char>::eof()) throw std::runtime_error("unexpected trailing IVF data");
     centroids_ = std::move(centroids);
     lists_ = std::move(lists);
+    built_version_ = built_version;
 }
 
 } // namespace vf
