@@ -65,6 +65,7 @@ int main() {
         CHECK(ivf.memory_bytes() > 0);
 
         vf::HNSWIndex hnsw(3, 3, 12, 17);
+        CHECK(hnsw.max_level() == -1);
         hnsw.build(database);
         const auto hnsw_before = hnsw.search(database, {1, 0, 0}, 2, 8);
         CHECK(hnsw_before.size() == 2);

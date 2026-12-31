@@ -27,7 +27,7 @@ public:
                                      Metric metric = Metric::Cosine) const;
 
     std::size_t size() const noexcept { return nodes_.size(); }
-    std::size_t max_level() const noexcept { return max_level_; }
+    int max_level() const noexcept { return max_level_; }
     std::size_t M() const noexcept { return M_; }
     std::size_t memory_bytes() const noexcept;
     void save(const std::filesystem::path& path) const;
