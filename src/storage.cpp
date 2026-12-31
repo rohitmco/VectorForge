@@ -1,5 +1,7 @@
 #include "vectorforge/storage.hpp"
 
+#include <algorithm>
+
 #include <mutex>
 #include <unordered_set>
 
@@ -92,6 +94,9 @@ std::vector<VectorRecord> VectorStorage::snapshot() const {
         (void)id;
         result.push_back(record);
     }
+    // Sort by ID so snapshot() order is deterministic across standard libraries.
+    std::sort(result.begin(), result.end(),
+              [](const VectorRecord& a, const VectorRecord& b) { return a.id < b.id; });
     return result;
 }
 
