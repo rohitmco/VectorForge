@@ -125,7 +125,8 @@ void HNSWIndex::prune_neighbours(const VectorStorage& storage,
 
 void HNSWIndex::build(const VectorStorage& storage, Metric metric) {
     if (storage.dimension() != dimension_) throw std::invalid_argument("dimension mismatch");
-    auto records = storage.snapshot();
+    auto snapshot = storage.snapshot_with_version();
+    auto records = std::move(snapshot.records);
     if (records.empty()) throw std::invalid_argument("cannot build HNSW on empty storage");
 
     nodes_.clear();
@@ -199,7 +200,7 @@ void HNSWIndex::build(const VectorStorage& storage, Metric metric) {
         }
     }
     built_ = true;
-    built_version_ = storage.version();
+    built_version_ = snapshot.version;
 }
 
 std::vector<SearchResult> HNSWIndex::search(const VectorStorage& storage,
