@@ -6,6 +6,20 @@ VectorForge is an educational project that implements vector storage, similarity
 
 The main goal is to understand how the algorithms work and compare their speed, recall, build cost and memory use. It is a college-level implementation, not a production vector database.
 
+## Benchmark Highlights (128D, 20 queries, `efSearch = 64`)
+
+Measured on AppleClang (macOS) in Release mode (`benchmarks/scaling/results.csv`):
+
+| Vectors | Exact Avg (ms) | IVF Avg (ms) | HNSW Avg (ms) | LSH Avg (ms) | IVF Recall@10 | HNSW Recall@10 | LSH Recall@10 |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 0.152 | 0.079 | 0.125 | 0.050 | 0.505 | 0.985 | 0.170 |
+| 10,000 | 1.440 | 0.801 | 0.268 | 0.245 | 0.445 | 0.550 | 0.245 |
+| 100,000 | 18.811 | 10.421 | 0.693 | 2.885 | 0.400 | 0.225 | 0.235 |
+
+At fixed `efSearch = 64`, HNSW recall drops to `0.225` at 100k on 128-D Gaussian vectors; raising `efSearch` from `64` to `512` on 10k vectors (`benchmarks/sweeps/hnsw_ef_10k.csv`) increases Recall@10 from `0.550` (`0.244 ms`) to `1.000` (`0.966 ms`, vs `1.494 ms` exact).
+
+![Recall@10](benchmarks/scaling/recall.png)
+
 ## Features
 
 - Fixed-dimensional vector storage with unique 64-bit IDs.
