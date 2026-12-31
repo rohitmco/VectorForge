@@ -7,8 +7,9 @@ namespace {
 
 void check_dimensions(const std::vector<float>& first,
                       const std::vector<float>& second) {
-    validate_vector(first);
-    validate_vector(second, first.size());
+    if (first.empty() || first.size() != second.size()) {
+        throw std::invalid_argument("vector dimension mismatch");
+    }
 }
 
 } // namespace
