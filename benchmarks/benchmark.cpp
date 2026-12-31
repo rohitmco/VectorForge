@@ -1,12 +1,15 @@
 #include "vectorforge/vectorforge.hpp"
 #include <algorithm>
 
+#include <charconv>
 #include <chrono>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <random>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 
 namespace {
@@ -35,38 +38,65 @@ double recall_at_k(const std::vector<vf::SearchResult>& exact,
     return static_cast<double>(matches) / exact.size();
 }
 
+std::size_t parse_positive_size(std::string_view text, const char* name) {
+    if (text.empty()) {
+        throw std::invalid_argument(std::string(name) + " must not be empty");
+    }
+    std::uint64_t value = 0;
+    const auto* begin = text.data();
+    const auto* end = text.data() + text.size();
+    const auto [ptr, ec] = std::from_chars(begin, end, value);
+    if (ec != std::errc{} || ptr != end || value == 0 ||
+        value > std::numeric_limits<std::size_t>::max()) {
+        throw std::invalid_argument(std::string("invalid ") + name + ": '" + std::string(text) + "'");
+    }
+    return static_cast<std::size_t>(value);
+}
+
+std::vector<std::size_t> parse_ef_list(std::string_view text) {
+    if (text.empty() || text.front() == ',' || text.back() == ',') {
+        throw std::invalid_argument("ef_search_list must not be empty or have leading/trailing commas");
+    }
+    std::vector<std::size_t> values;
+    std::unordered_set<std::size_t> seen;
+    std::size_t start = 0;
+    while (start < text.size()) {
+        const std::size_t comma = text.find(',', start);
+        const auto token = comma == std::string_view::npos
+            ? text.substr(start)
+            : text.substr(start, comma - start);
+        const std::size_t v = parse_positive_size(token, "ef_search");
+        if (seen.insert(v).second) {
+            values.push_back(v);
+        }
+        if (comma == std::string_view::npos) break;
+        start = comma + 1;
+    }
+    return values;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 4) {
-        std::cerr << "usage: vf_benchmark <count> <dimension> <output.csv> [queries=20] [ef_search_list=64]\n";
-        return 2;
-    }
-
-    const std::size_t count = std::stoull(argv[1]);
-    const std::size_t dimension = std::stoull(argv[2]);
-    const std::size_t query_count = argc > 4 ? std::stoull(argv[4]) : 20;
-    std::vector<std::size_t> ef_values;
-    if (argc > 5) {
-        std::stringstream ss(argv[5]);
-        std::string item;
-        while (std::getline(ss, item, ',')) {
-            const std::size_t v = std::stoull(item);
-            if (v == 0) {
-                std::cerr << "ef_search values must be positive\n";
-                return 2;
-            }
-            ef_values.push_back(v);
+    try {
+        if (argc < 4) {
+            std::cerr << "usage: vf_benchmark <count> <dimension> <output.csv> [queries=20] [ef_search_list=64]\n";
+            return 2;
         }
-    } else {
-        ef_values.push_back(64);
-    }
-    constexpr std::size_t k = 10;
 
-    if (count == 0 || dimension == 0 || query_count == 0 || ef_values.empty()) {
-        std::cerr << "count, dimension, query count and ef_search must be positive\n";
-        return 2;
-    }
+        const std::size_t count = parse_positive_size(argv[1], "count");
+        const std::size_t dimension = parse_positive_size(argv[2], "dimension");
+        const std::size_t query_count = argc > 4 ? parse_positive_size(argv[4], "queries") : 20;
+        const std::vector<std::size_t> ef_values = argc > 5
+            ? parse_ef_list(argv[5])
+            : std::vector<std::size_t>{64};
+        constexpr std::size_t k = 10;
+
+        if (count > std::numeric_limits<std::size_t>::max() / dimension ||
+            count * dimension > std::numeric_limits<std::size_t>::max() / sizeof(float)) {
+            std::cerr << "count * dimension overflows size_t\n";
+            return 2;
+        }
 
     // A fixed seed makes the generated dataset repeatable.
     std::mt19937 generator(42);
@@ -204,4 +234,8 @@ int main(int argc, char** argv) {
 
     std::cout << "Wrote benchmark results to " << argv[3] << '\n';
     return 0;
+    } catch (const std::exception& error) {
+        std::cerr << "error: " << error.what() << '\n';
+        return 2;
+    }
 }
