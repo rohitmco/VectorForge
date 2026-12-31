@@ -7,10 +7,10 @@ using a fixed seed. Results are repeatable for a given source revision,
 compiler, build configuration, and machine, but timings can differ across
 hardware and operating systems.
 
-The committed benchmark evidence currently covers 1,000 and 10,000 vectors
-at 128 and 256 dimensions. Each configuration has 20 queries and three
-repetitions, with HNSW efSearch=64. A 100,000-vector run remains a planned
-extension and is not part of the checked-in evidence.
+The committed benchmark evidence covers 1,000 and 10,000 vectors at 128 and
+256 dimensions, each with 20 queries and three repetitions, plus one
+100,000 × 128D run with 20 queries and HNSW efSearch=64. The 100k run is
+currently a single raw observation, not a three-run aggregate.
 
 ## Measurements
 
@@ -68,9 +68,10 @@ present in the exact source revision being benchmarked.
 
 The checked-in aggregate is `benchmarks/results.csv`; the twelve
 `benchmarks/raw_n*_d*_r*.csv` files preserve the three individual repetitions
-for each of the four committed configurations (1k/10k × 128D/256D). The
-runner's aggregate values should be checked against these raw files before
-publishing claims. The 100k experiment has not yet been committed.
+for each of the four 1k/10k configurations (128D/256D). The 100k observation
+is in `benchmarks/raw_n100000_d128_r1.csv`. It is not included in the current
+aggregate or plots. Repeat the 100k run and regenerate the aggregate/plots
+before reporting a stable multi-run 100k result.
 
 ## Interpreting memory
 
