@@ -65,6 +65,7 @@ private:
     int max_level_;
     std::size_t entry_point_;
     bool built_;
+    std::uint64_t built_version_{0};
     std::vector<Node> nodes_;
 };
 

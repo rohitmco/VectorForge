@@ -34,6 +34,7 @@ void VectorStorage::insert(VectorId id, std::vector<float> values) {
     if (!result.second) {
         throw std::invalid_argument("duplicate vector id");
     }
+    ++version_;
 }
 
 void VectorStorage::bulk_insert(std::vector<VectorRecord> batch) {
@@ -59,11 +60,18 @@ void VectorStorage::bulk_insert(std::vector<VectorRecord> batch) {
     for (auto& record : batch) {
         records_.emplace(record.id, std::move(record));
     }
+    if (!batch.empty()) {
+        ++version_;
+    }
 }
 
 bool VectorStorage::erase(VectorId id) {
     std::unique_lock lock(mutex_);
-    return records_.erase(id) > 0;
+    const bool removed = records_.erase(id) > 0;
+    if (removed) {
+        ++version_;
+    }
+    return removed;
 }
 
 std::optional<VectorRecord> VectorStorage::get(VectorId id) const {
@@ -90,6 +98,16 @@ std::vector<VectorRecord> VectorStorage::snapshot() const {
 std::size_t VectorStorage::size() const {
     std::shared_lock lock(mutex_);
     return records_.size();
+}
+
+std::uint64_t VectorStorage::version() const {
+    std::shared_lock lock(mutex_);
+    return version_;
+}
+
+void VectorStorage::set_version(std::uint64_t version) {
+    std::unique_lock lock(mutex_);
+    version_ = version;
 }
 
 } // namespace vf

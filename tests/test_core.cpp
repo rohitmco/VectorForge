@@ -132,10 +132,14 @@ int main() {
         try { database.insert(10, {1, 2, 3}); }
         catch (const std::invalid_argument&) { threw = true; }
         CHECK(threw);
+        // HNSW must reject incompatible search metrics and preserve metric across save/load.
+        threw = false;
+        try { (void)hnsw.search(database, {1, 0, 0}, 2, 8, vf::Metric::Euclidean); }
+        catch (const std::invalid_argument&) { threw = true; }
+        CHECK(threw);
+
         CHECK(database.erase(14));
         CHECK(!database.get(14).has_value());
-
-        // NaN and Inf vectors must be rejected on insert, bulk_insert, and search.
         const float nan_val = std::numeric_limits<float>::quiet_NaN();
         const float inf_val = std::numeric_limits<float>::infinity();
         for (const float bad : {nan_val, inf_val, -inf_val}) {
@@ -160,12 +164,6 @@ int main() {
             CHECK(threw);
         }
 
-        // HNSW must reject incompatible search metrics and preserve metric across save/load.
-        threw = false;
-        try { (void)hnsw.search(database, {1, 0, 0}, 2, 8, vf::Metric::Euclidean); }
-        catch (const std::invalid_argument&) { threw = true; }
-        CHECK(threw);
-
         vf::HNSWIndex euc_hnsw(3, 3, 12, 17);
         euc_hnsw.build(database, vf::Metric::Euclidean);
         const auto euc_file = folder / "vectorforge_test_euc.hnsw";
@@ -180,8 +178,7 @@ int main() {
         CHECK(threw);
         std::filesystem::remove(euc_file);
 
-        // HNSW search must still return K valid results when top candidates are deleted,
-        // and deleted IDs must never appear in results.
+        // Erasing vectors from storage makes a previously built HNSW index stale.
         vf::VectorStorage del_storage(3);
         for (vf::VectorId id = 1; id <= 10; ++id) {
             del_storage.insert(id, {1.0f, static_cast<float>(id) * 0.05f, 0.0f});
@@ -190,11 +187,13 @@ int main() {
         del_hnsw.build(del_storage, vf::Metric::Euclidean);
         CHECK(del_storage.erase(1));
         CHECK(del_storage.erase(2));
-        const auto del_results = del_hnsw.search(del_storage, {1.0f, 0.0f, 0.0f}, 5, 16, vf::Metric::Euclidean);
-        CHECK(del_results.size() == 5);
-        for (const auto& r : del_results) {
-            CHECK(r.id != 1 && r.id != 2);
+        threw = false;
+        try {
+            (void)del_hnsw.search(del_storage, {1.0f, 0.0f, 0.0f}, 5, 16, vf::Metric::Euclidean);
+        } catch (const std::runtime_error& e) {
+            threw = std::string(e.what()).find("rebuild required") != std::string::npos;
         }
+        CHECK(threw);
 
         // Larger dataset (500 vectors): HNSW recall should improve with higher efSearch.
         vf::VectorStorage med(16);
@@ -219,6 +218,24 @@ int main() {
         const double r_high = recall_at_k(med_exact, med_hnsw.search(med, med_q, 10, 128, vf::Metric::Cosine));
         CHECK(r_high >= r_low);
         CHECK(r_high >= 0.8);
+
+        // Issue 1: Stale HNSW index after erase + reinsert of the same ID must be rejected.
+        {
+            vf::VectorStorage stale_db(3);
+            stale_db.insert(10, {1.0f, 0.0f, 0.0f});
+            stale_db.insert(11, {0.0f, 1.0f, 0.0f});
+            vf::HNSWIndex stale_hnsw(3, 3, 12, 17);
+            stale_hnsw.build(stale_db, vf::Metric::Cosine);
+            CHECK(stale_db.erase(10));
+            stale_db.insert(10, {0.0f, 0.0f, 1.0f});
+            threw = false;
+            try {
+                (void)stale_hnsw.search(stale_db, {1.0f, 0.0f, 0.0f}, 1);
+            } catch (const std::runtime_error& e) {
+                threw = std::string(e.what()).find("rebuild required") != std::string::npos;
+            }
+            CHECK(threw);
+        }
 
         std::filesystem::remove(storage_file);
         std::filesystem::remove(ivf_file);

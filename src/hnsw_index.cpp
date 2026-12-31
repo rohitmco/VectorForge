@@ -187,6 +187,7 @@ void HNSWIndex::build(const VectorStorage& storage, Metric metric) {
         }
     }
     built_ = true;
+    built_version_ = storage.version();
 }
 
 std::vector<SearchResult> HNSWIndex::search(const VectorStorage& storage,
@@ -196,6 +197,12 @@ std::vector<SearchResult> HNSWIndex::search(const VectorStorage& storage,
                                             Metric metric) const {
     validate_vector(query, dimension_);
     if (!built_) throw std::logic_error("HNSW index has not been built");
+    if (storage.version() != built_version_) {
+        throw std::runtime_error(
+            "HNSW index is stale: rebuild required (storage v" +
+            std::to_string(storage.version()) + ", index v" +
+            std::to_string(built_version_) + ")");
+    }
     if (metric != metric_) {
         throw std::invalid_argument("HNSW search metric must match build metric");
     }
@@ -259,6 +266,7 @@ void HNSWIndex::save(const std::filesystem::path& path) const {
     out.write(reinterpret_cast<const char*>(&entry), sizeof(entry));
     out.write(reinterpret_cast<const char*>(&maximum), sizeof(maximum));
     out.write(reinterpret_cast<const char*>(&metric), sizeof(metric));
+    out.write(reinterpret_cast<const char*>(&built_version_), sizeof(built_version_));
     for (const auto& node : nodes_) {
         out.write(reinterpret_cast<const char*>(&node.id), sizeof(node.id));
         out.write(reinterpret_cast<const char*>(node.values.data()),
@@ -283,6 +291,7 @@ void HNSWIndex::load(const std::filesystem::path& path) {
     std::uint64_t magic = 0, dimension = 0, M = 0, ef = 0, count = 0, entry = 0;
     std::int32_t maximum = -1;
     std::uint8_t metric = 0;
+    std::uint64_t built_version = 0;
     in.read(reinterpret_cast<char*>(&magic), sizeof(magic));
     in.read(reinterpret_cast<char*>(&dimension), sizeof(dimension));
     in.read(reinterpret_cast<char*>(&M), sizeof(M));
@@ -291,6 +300,7 @@ void HNSWIndex::load(const std::filesystem::path& path) {
     in.read(reinterpret_cast<char*>(&entry), sizeof(entry));
     in.read(reinterpret_cast<char*>(&maximum), sizeof(maximum));
     in.read(reinterpret_cast<char*>(&metric), sizeof(metric));
+    in.read(reinterpret_cast<char*>(&built_version), sizeof(built_version));
     if (!in || magic != 0x5646484e53573031ULL || dimension != dimension_ ||
         M != M_ || ef != ef_construction_ || count == 0 || count > 100000000 ||
         maximum < 0 || maximum > 16 || entry >= count || metric > 2) {
@@ -340,6 +350,7 @@ void HNSWIndex::load(const std::filesystem::path& path) {
     entry_point_ = static_cast<std::size_t>(entry);
     max_level_ = maximum;
     metric_ = static_cast<Metric>(metric);
+    built_version_ = built_version;
     built_ = true;
 }
 

@@ -21,10 +21,12 @@ void save_storage(const VectorStorage& storage,
     const std::uint64_t dimension = storage.dimension();
     const auto records = storage.snapshot();
     const std::uint64_t count = records.size();
+    const std::uint64_t version = storage.version();
 
     output.write(reinterpret_cast<const char*>(&magic), sizeof(magic));
     output.write(reinterpret_cast<const char*>(&dimension), sizeof(dimension));
     output.write(reinterpret_cast<const char*>(&count), sizeof(count));
+    output.write(reinterpret_cast<const char*>(&version), sizeof(version));
 
     for (const auto& record : records) {
         output.write(reinterpret_cast<const char*>(&record.id), sizeof(record.id));
@@ -46,10 +48,12 @@ VectorStorage load_storage(const std::filesystem::path& path) {
     std::uint64_t magic = 0;
     std::uint64_t dimension = 0;
     std::uint64_t count = 0;
+    std::uint64_t version = 0;
 
     input.read(reinterpret_cast<char*>(&magic), sizeof(magic));
     input.read(reinterpret_cast<char*>(&dimension), sizeof(dimension));
     input.read(reinterpret_cast<char*>(&count), sizeof(count));
+    input.read(reinterpret_cast<char*>(&version), sizeof(version));
 
     // Basic limits prevent corrupted headers from requesting unreasonable memory.
     if (!input || magic != FILE_MAGIC || dimension == 0 || dimension > 100000 ||
@@ -72,6 +76,7 @@ VectorStorage load_storage(const std::filesystem::path& path) {
         storage.insert(id, std::move(values));
     }
 
+    storage.set_version(version);
     return storage;
 }
 

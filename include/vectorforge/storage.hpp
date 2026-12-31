@@ -27,11 +27,14 @@ public:
 
     std::size_t size() const;
     std::size_t dimension() const noexcept { return dimension_; }
+    std::uint64_t version() const;
+    void set_version(std::uint64_t version);
 
 private:
     std::size_t dimension_;
     mutable std::shared_mutex mutex_;
     std::unordered_map<VectorId, VectorRecord> records_;
+    std::uint64_t version_{0};
 };
 
 } // namespace vf
