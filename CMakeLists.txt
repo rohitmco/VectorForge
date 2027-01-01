@@ -35,6 +35,9 @@ target_link_libraries(vf_cli PRIVATE vectorforge)
 add_executable(vf_benchmark benchmarks/benchmark.cpp)
 target_link_libraries(vf_benchmark PRIVATE vectorforge)
 
+add_executable(vf_sweep benchmarks/sweep.cpp)
+target_link_libraries(vf_sweep PRIVATE vectorforge)
+
 if(VECTORFORGE_BUILD_TESTS)
     enable_testing()
 
