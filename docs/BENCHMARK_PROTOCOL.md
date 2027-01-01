@@ -93,7 +93,7 @@ The benchmark execution environment recorded in the development session was:
 
 - Operating system family: macOS (the exact macOS release was not captured).
 - Machine hostname: `Ms-MacBook-Air`; the exact MacBook Air model and CPU/chip were not captured.
-- Compiler: AppleClang `17.0.0.17000603` (`/usr/bin/c++`).
+- Compiler: AppleClang (`/usr/bin/c++`); the exact compiler version was not captured.
 - Language/build configuration: C++20, CMake `Release`.
 - CMake version: not captured.
 - Per-run source revision: not captured consistently for the committed original, scaling, standalone-100k and parameter-sweep datasets. The commit that added a CSV to Git is not necessarily the source revision used to generate it, so it is not presented as benchmark provenance.
