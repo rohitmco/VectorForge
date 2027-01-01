@@ -1,17 +1,33 @@
 #include "vectorforge/vectorforge.hpp"
 #include <algorithm>
+#include <charconv>
+#include <limits>
 
 #include <chrono>
 #include <fstream>
 #include <iostream>
 #include <random>
 #include <sstream>
+#include <cstring>
+#include <string_view>
+#include <stdexcept>
 #include <string>
 #include <unordered_set>
 
 namespace {
 
 using Clock = std::chrono::steady_clock;
+
+std::size_t parse_positive_size(const char* text, const char* field) {
+    const std::string_view input(text);
+    std::uint64_t value = 0;
+    const auto [end, error] = std::from_chars(input.data(), input.data() + input.size(), value);
+    if (input.empty() || error != std::errc{} || end != input.data() + input.size() ||
+        value == 0 || value > std::numeric_limits<std::size_t>::max()) {
+        throw std::invalid_argument(std::string("invalid positive ") + field + ": " + input.data());
+    }
+    return static_cast<std::size_t>(value);
+}
 
 double elapsed_ms(Clock::time_point start, Clock::time_point finish) {
     return std::chrono::duration<double, std::milli>(finish - start).count();
