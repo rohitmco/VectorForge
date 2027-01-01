@@ -50,17 +50,18 @@ void LSHIndex::build(const VectorStorage& storage) {
         throw std::invalid_argument("dimension mismatch");
     }
 
+    const auto snapshot = storage.snapshot_with_version();
     for (auto& table : buckets_) {
         table.clear();
     }
 
-    for (const auto& record : storage.snapshot()) {
+    for (const auto& record : snapshot.records) {
         for (std::size_t table = 0; table < tables_; ++table) {
             const auto signature = hash(record.values, planes_[table]);
             buckets_[table][signature].push_back(record.id);
         }
     }
-    built_version_ = storage.version();
+    built_version_ = snapshot.version;
 }
 
 std::vector<SearchResult> LSHIndex::search(const VectorStorage& storage,
