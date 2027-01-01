@@ -198,6 +198,11 @@ void HNSWIndex::build(const VectorStorage& storage, Metric metric) {
             entry_point_ = new_index;
         }
     }
+    for (auto& node : nodes_) {
+        for (auto& layer : node.links) {
+            layer.shrink_to_fit();
+        }
+    }
     built_ = true;
     built_version_ = storage.version();
 }
