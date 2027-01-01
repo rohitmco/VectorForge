@@ -290,9 +290,11 @@ datasets, not universal rankings.
 
 ## 20. Learning Outcomes
 
-Building VectorForge from scratch clarified how ANN data structures trade build time, memory, and recall for sub-linear query latency, and why careful validation, persistence checks, and reproducible benchmarking are essential for systems code.
+Implementing VectorForge connected approximate-nearest-neighbour algorithms with the engineering requirements of a dependable C++ system. Exact search provided a ground-truth baseline for IVF, HNSW and LSH, while the parameter sweeps made recall, query latency, build cost and index memory trade-offs measurable. The experiments also showed that performance depends on dataset distribution and parameter choices: HNSW performed strongly on some smaller configurations, but its recall at fixed `efSearch` was substantially lower on the 100k Gaussian dataset.
 
----
+The correctness work highlighted that plausible search results are not enough. Input validation, collection mutation tracking, stale-index rejection and persistence round-trip tests are necessary to prevent subtle errors after data changes or reloads. Keeping raw benchmark runs, aggregates and protocol details together also makes performance claims easier to reproduce and audit.
+
+The implementation has limitations: native binary formats are platform-specific and do not include a collection checksum, so persisted indexes must be paired with the collection used to build them. The text retrieval example uses feature hashing rather than learned semantic embeddings. A future iteration would prioritise collection identity in persisted indexes, portable versioned formats and broader tests across data distributions.
 
 ## 21. Limitations and Future Improvements
 
@@ -305,9 +307,9 @@ Building VectorForge from scratch clarified how ANN data structures trade build 
 
 ## 22. Personal Reflection
 
-Implementing and debugging VectorForge—especially diagnosing HNSW pruning, deletion handling, strict CLI parsing, and measuring real recall-vs-latency curves—gave me hands-on experience with C++20 systems programming and the practical trade-offs behind vector databases.
+The most important lesson from this project was that implementing an algorithm is only one part of building a reliable system. The work on HNSW pruning and search behaviour, validation of malformed inputs, stale-index detection and persistence tests showed how edge cases can undermine an otherwise convincing demonstration. Benchmarking also changed how I evaluate an ANN method: query speed alone is not meaningful without recall, build time, memory use and a clearly described dataset. If I extend the project, I would first improve persisted collection identity and portability, then evaluate the indexes on additional real-world data distributions.
 
----
+*This reflection should be reviewed and edited by the student so that it accurately represents their own experience and learning.*
 
 ## 23. Conclusion
 
