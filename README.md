@@ -20,6 +20,15 @@ At fixed `efSearch = 64`, HNSW recall drops to `0.225` at 100k on 128-D Gaussian
 
 ![Recall@10](benchmarks/scaling/recall.png)
 
+## Parameter sweeps
+
+Scope: 10,000 vectors, 128 dimensions, 100 queries. Parameter sweeps at 100,000 vectors were skipped because of build time. Data: `benchmarks/sweeps/`.
+Full tables are in [the project report](docs/PROJECT_REPORT.md).
+
+![Recall vs latency](benchmarks/sweeps/sweep_recall_vs_latency_10k.png)
+
+![Recall vs memory](benchmarks/sweeps/sweep_recall_vs_memory_10k.png)
+
 ## Features
 
 - Fixed-dimensional vector storage with unique 64-bit IDs.
