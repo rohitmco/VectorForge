@@ -86,12 +86,12 @@ int main(int argc, char** argv) {
             ef_values.push_back(64);
         }
     } catch (const std::exception& error) {
-        std::cerr << "error: " << error.what() << '\\n';
+        std::cerr << "error: " << error.what() << '\x5cn';
         return 2;
     }
     if (count > std::numeric_limits<std::size_t>::max() / dimension ||
         count * dimension > std::numeric_limits<std::size_t>::max() / sizeof(float)) {
-        std::cerr << "dataset size overflows addressable memory\\n";
+        std::cerr << "dataset size overflows addressable memory\x5cn";
         return 2;
     }
 
