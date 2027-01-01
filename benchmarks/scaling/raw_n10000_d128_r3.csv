@@ -1,2 +1,2 @@
 vectors,dimension,query_count,hnsw_ef_search,storage_build_ms,ivf_build_ms,hnsw_build_ms,lsh_build_ms,exact_query_avg_ms,ivf_query_avg_ms,hnsw_query_avg_ms,lsh_query_avg_ms,exact_query_p95_ms,ivf_query_p95_ms,hnsw_query_p95_ms,lsh_query_p95_ms,ivf_recall_at_10,hnsw_recall_at_10,lsh_recall_at_10,raw_vector_bytes,ivf_index_bytes,hnsw_index_bytes,lsh_index_bytes
-10000,128,20,64,1.1445,146.398,9903.38,278.896,1.42601,0.768223,0.272292,0.235356,1.48396,0.892333,0.392792,0.260208,0.445,0.55,0.245,5120000,120576,17545056,2049920
+10000,128,20,64,1.14904,165.285,10594.3,289.845,1.55045,0.81605,0.306825,0.250071,1.60662,1.02067,0.42575,0.278958,0.445,0.55,0.245,5120000,120576,8446080,2049920
