@@ -157,7 +157,7 @@ At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clust
 
 ### Recorded benchmark environment
 
-The development environment recorded for these experiments was macOS on a machine with hostname `Ms-MacBook-Air`, using AppleClang `17.0.0.17000603` from `/usr/bin/c++`, C++20 and a CMake `Release` build. The exact MacBook Air model/CPU, macOS release and CMake version were not recorded. The exact source revision used for each historical benchmark series was also not consistently preserved; a CSV's commit/merge date is not evidence of the source revision used to generate it. These missing values are disclosed rather than guessed. See `docs/BENCHMARK_PROTOCOL.md` for the reproducibility requirements.
+The development environment recorded for these experiments was macOS on a machine with hostname `Ms-MacBook-Air`, using AppleClang from `/usr/bin/c++` (exact compiler version not captured), C++20 and a CMake `Release` build. The exact MacBook Air model/CPU, macOS release and CMake version were not recorded. The exact source revision used for each historical benchmark series was also not consistently preserved; a CSV's commit/merge date is not evidence of the source revision used to generate it. These missing values are disclosed rather than guessed. See `docs/BENCHMARK_PROTOCOL.md` for the reproducibility requirements.
 
 ## 17. Committed Benchmark Evidence
 
@@ -315,6 +315,10 @@ The most important lesson from this project was that implementing an algorithm i
 
 The section is written as an engineering reflection on the documented implementation and experiments; it does not claim unrecorded personal experiences.
 
-## 23. Conclusion
+## 23. AI Assistance Disclosure
+
+AI tools, including ChatGPT and coding agents, were used during development to assist with debugging, code review, implementation fixes and documentation. The submitted implementation should be reviewed and understood by the student, who remains responsible for its correctness and for complying with the assignment's rules on permitted assistance. This statement records the assistance used; it does not claim that an organiser has approved it.
+
+## 24. Conclusion
 
 VectorForge successfully implements exact search, IVF, multilayer HNSW, and LSH in C++20 with binary persistence, a CLI, automated tests, and reproducible benchmarks, fulfilling the technical objectives of the assignment.
