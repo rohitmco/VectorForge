@@ -67,12 +67,12 @@ The repository is organized into modular components:
 
 ## 6. Vector Storage Implementation
 
-`VectorStorage` (`include/vectorforge/storage.hpp`, `src/storage.cpp`) stores `VectorRecord` entries (`uint64_t id` and `std::vector<float> values`) in an `std::unordered_map<VectorId, std::vector<float>>` guarded by `std::shared_mutex` for concurrent reads and exclusive writes.
+`VectorStorage` (`include/vectorforge/storage.hpp`, `src/storage.cpp`) stores `VectorRecord` entries (`uint64_t id` and `std::vector<float> values`) in an `std::unordered_map<VectorId, VectorRecord>` guarded by `std::shared_mutex` for concurrent reads and exclusive writes.
 - `validate_vector()` rejects empty vectors, dimension mismatches, and non-finite values (`NaN`, `+\infty`, `-\infty`) via `std::isfinite`.
 - `insert()` rejects duplicate IDs.
 - `bulk_insert()` validates the entire batch (dimensions, finite values, and duplicate IDs both within the batch and against existing storage) before mutating the map, ensuring atomic all-or-nothing insertion.
-- `get()` returns `std::optional<std::vector<float>>` by value so callers never hold dangling references after lock release.
-- `erase()` removes a vector by ID; ANN indexes are snapshots of storage and check `storage.get(id)` at query time so deleted vectors are never returned.
+- `get()` returns `std::optional<VectorRecord>` by value so callers never hold dangling references after lock release.
+- `erase()` removes a vector by ID and increments the collection version. ANN indexes reject searches against a changed collection as stale and require a rebuild; they do not silently continue against modified storage.
 
 ---
 
@@ -100,7 +100,7 @@ To allow a single descending-order ranking across all indexes, `score()` negates
 2. Assigns each vector to its nearest centroid (by Euclidean distance) and recomputes cluster means for `iterations` rounds.
 3. Builds inverted lists mapping each cluster ID to its assigned `VectorId`s.
 
-At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clusters, deduplicates/validates candidate IDs against `storage.get(id)`, and returns the Top-K results.
+At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clusters, retrieves candidate records from storage and returns the Top-K results. A version check rejects a collection changed since the index was built.
 
 ---
 
@@ -117,7 +117,7 @@ At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clust
 
 ## 11. Random-Hyperplane LSH
 
-`LSHIndex` (`src/lsh_index.cpp`) constructs `num_tables` hash tables, each with `num_bits` random Gaussian hyperplanes. Each vector is hashed to a `uint64_t` signature where bit $b$ is `1` if the dot product with hyperplane $b$ is $\ge 0$. At query time, matching buckets across all tables are unioned, deduplicated, verified against `storage.get(id)`, and ranked by exact `score()`.
+`LSHIndex` (`src/lsh_index.cpp`) constructs `num_tables` hash tables, each with `num_bits` random Gaussian hyperplanes. Each vector is hashed to a `uint64_t` signature where bit $b$ is `1` if the dot product with hyperplane $b$ is $\ge 0$. At query time, matching buckets across all tables are unioned, deduplicated, retrieved from storage and ranked by exact `score()`. A version check rejects a collection changed since the index was built.
 
 ---
 
