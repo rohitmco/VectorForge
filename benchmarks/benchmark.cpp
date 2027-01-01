@@ -59,24 +59,42 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    const std::size_t count = std::stoull(argv[1]);
-    const std::size_t dimension = std::stoull(argv[2]);
-    const std::size_t query_count = argc > 4 ? std::stoull(argv[4]) : 20;
+    std::size_t count = 0;
+    std::size_t dimension = 0;
+    std::size_t query_count = 0;
     std::vector<std::size_t> ef_values;
-    if (argc > 5) {
-        std::stringstream ss(argv[5]);
-        std::string item;
-        while (std::getline(ss, item, ',')) {
-            const std::size_t v = std::stoull(item);
-            if (v == 0) {
-                std::cerr << "ef_search values must be positive\n";
-                return 2;
+    try {
+        count = parse_positive_size(argv[1], "count");
+        dimension = parse_positive_size(argv[2], "dimension");
+        query_count = argc > 4 ? parse_positive_size(argv[4], "query count") : 20;
+        if (argc > 5) {
+            const std::string_view list(argv[5]);
+            std::size_t begin = 0;
+            while (begin < list.size()) {
+                const auto comma = list.find(',', begin);
+                const auto end = comma == std::string_view::npos ? list.size() : comma;
+                if (end == begin) throw std::invalid_argument("empty ef_search value");
+                const std::string token(list.substr(begin, end - begin));
+                ef_values.push_back(parse_positive_size(token.c_str(), "ef_search"));
+                if (comma == std::string_view::npos) break;
+                begin = comma + 1;
+                if (begin == list.size()) throw std::invalid_argument("trailing comma in ef_search list");
             }
-            ef_values.push_back(v);
+            std::sort(ef_values.begin(), ef_values.end());
+            ef_values.erase(std::unique(ef_values.begin(), ef_values.end()), ef_values.end());
+        } else {
+            ef_values.push_back(64);
         }
-    } else {
-        ef_values.push_back(64);
+    } catch (const std::exception& error) {
+        std::cerr << "error: " << error.what() << '\\n';
+        return 2;
     }
+    if (count > std::numeric_limits<std::size_t>::max() / dimension ||
+        count * dimension > std::numeric_limits<std::size_t>::max() / sizeof(float)) {
+        std::cerr << "dataset size overflows addressable memory\\n";
+        return 2;
+    }
+
     constexpr std::size_t k = 10;
 
     if (count == 0 || dimension == 0 || query_count == 0 || ef_values.empty()) {
