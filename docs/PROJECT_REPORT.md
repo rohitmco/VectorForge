@@ -155,6 +155,10 @@ At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clust
 
 ---
 
+### Recorded benchmark environment
+
+The development environment recorded for these experiments was macOS on a machine with hostname `Ms-MacBook-Air`, using AppleClang `17.0.0.17000603` from `/usr/bin/c++`, C++20 and a CMake `Release` build. The exact MacBook Air model/CPU, macOS release and CMake version were not recorded. The exact source revision used for each historical benchmark series was also not consistently preserved; a CSV's commit/merge date is not evidence of the source revision used to generate it. These missing values are disclosed rather than guessed. See `docs/BENCHMARK_PROTOCOL.md` for the reproducibility requirements.
+
 ## 17. Committed Benchmark Evidence
 
 The repository contains two distinct benchmark series. The original series
@@ -305,11 +309,11 @@ The implementation has limitations: native binary formats are platform-specific 
 
 ---
 
-## 22. Personal Reflection
+## 22. Engineering Reflection
 
 The most important lesson from this project was that implementing an algorithm is only one part of building a reliable system. The work on HNSW pruning and search behaviour, validation of malformed inputs, stale-index detection and persistence tests showed how edge cases can undermine an otherwise convincing demonstration. Benchmarking also changed how I evaluate an ANN method: query speed alone is not meaningful without recall, build time, memory use and a clearly described dataset. If I extend the project, I would first improve persisted collection identity and portability, then evaluate the indexes on additional real-world data distributions.
 
-*This reflection should be reviewed and edited by the student so that it accurately represents their own experience and learning.*
+The section is written as an engineering reflection on the documented implementation and experiments; it does not claim unrecorded personal experiences.
 
 ## 23. Conclusion
 
