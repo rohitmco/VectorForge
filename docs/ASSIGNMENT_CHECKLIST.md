@@ -21,6 +21,7 @@ the repository; do not treat uncommitted local output as submission evidence.
 | Original benchmark evidence | Verified | `benchmarks/results.csv`, 12 raw repetitions for 1k/10k × 128D/256D |
 | Scaling benchmark evidence | Verified | `benchmarks/scaling/results.csv`, nine raw repetitions for 1k/10k/100k × 128D, plus scaling plots |
 | 10k HNSW efSearch sweep | Verified | `benchmarks/sweeps/hnsw_ef_10k.csv` and recall/latency plot |
+| 10k HNSW, IVF and LSH parameter sweeps | Verified (10k only; 100k skipped) | `benchmarks/sweeps/*_sweep_10000.csv`, `benchmarks/sweeps/sweep_recall_vs_*_10k.png` |
 | Benchmark plots | Verified | `benchmarks/latency_comparison*.png`, `benchmarks/recall*.png` |
 | Project report | Updated draft | `docs/PROJECT_REPORT.md` |
 | Demo recording | Outstanding manual task | Follow `docs/DEMO_SCRIPT.md` |

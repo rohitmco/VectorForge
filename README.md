@@ -12,9 +12,9 @@ Measured on AppleClang (macOS) in Release mode (`benchmarks/scaling/results.csv`
 
 | Vectors | Exact Avg (ms) | IVF Avg (ms) | HNSW Avg (ms) | LSH Avg (ms) | IVF Recall@10 | HNSW Recall@10 | LSH Recall@10 |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1,000 | 0.152 | 0.079 | 0.125 | 0.050 | 0.505 | 0.985 | 0.170 |
-| 10,000 | 1.440 | 0.801 | 0.268 | 0.245 | 0.445 | 0.550 | 0.245 |
-| 100,000 | 18.811 | 10.421 | 0.693 | 2.885 | 0.400 | 0.225 | 0.235 |
+| 1,000 | 0.144 | 0.071 | 0.116 | 0.046 | 0.505 | 0.985 | 0.170 |
+| 10,000 | 1.714 | 1.050 | 0.355 | 0.323 | 0.445 | 0.550 | 0.245 |
+| 100,000 | 19.841 | 11.018 | 0.827 | 3.021 | 0.400 | 0.225 | 0.235 |
 
 At fixed `efSearch = 64`, HNSW recall drops to `0.225` at 100k on 128-D Gaussian vectors; raising `efSearch` from `64` to `512` on 10k vectors (`benchmarks/sweeps/hnsw_ef_10k.csv`) increases Recall@10 from `0.550` (`0.268 ms`) to `1.000` (`0.982 ms`, vs `1.466 ms` exact).
 
@@ -200,7 +200,7 @@ aggregates distinct when comparing them.
   It is separate from the three-run scaling series and should not be mixed
   into that aggregate.
 
-The scaling series' 100k HNSW result is 0.693 ms average latency at
+The scaling series' 100k HNSW result is 0.827 ms average latency at
 Recall@10 0.225 for efSearch=64. The 10k sweep reaches Recall@10 1.000 at
 efSearch=512 with 0.982 ms average latency, compared with 1.466 ms exact
 search. These are measured observations, not universal performance guarantees.

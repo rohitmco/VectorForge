@@ -197,8 +197,8 @@ aggregates can be independently checked. These are machine-specific timings;
 do not generalize them to other hardware or compilers.
 
 The scaling-series 100,000 × 128D three-run aggregate records average query
-latencies of 18.811 ms (exact), 10.421 ms (IVF), 0.693 ms (HNSW), and
-2.885 ms (LSH), with Recall@10 of 1.000, 0.400, 0.225, and 0.235,
+latencies of 19.841 ms (exact), 11.018 ms (IVF), 0.827 ms (HNSW), and
+3.021 ms (LSH), with Recall@10 of 1.000, 0.400, 0.225, and 0.235,
 respectively. Its source is `benchmarks/scaling/results.csv`; the three
 individual repetitions are committed alongside it. A separate earlier
 standalone 100k run in `benchmarks/raw_n100000_d128_r1.csv` records
