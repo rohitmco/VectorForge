@@ -19,9 +19,10 @@ void save_storage(const VectorStorage& storage,
 
     const std::uint64_t magic = FILE_MAGIC;
     const std::uint64_t dimension = storage.dimension();
-    const auto records = storage.snapshot();
+    const auto snapshot = storage.snapshot_with_version();
+    const auto& records = snapshot.records;
     const std::uint64_t count = records.size();
-    const std::uint64_t version = storage.version();
+    const std::uint64_t version = snapshot.version;
 
     output.write(reinterpret_cast<const char*>(&magic), sizeof(magic));
     output.write(reinterpret_cast<const char*>(&dimension), sizeof(dimension));
