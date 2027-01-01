@@ -74,6 +74,17 @@ int main() {
             {12, {0, 1, 0}}, {13, {0, 0, 1}}, {14, {-1, 0, 0}},
         });
         CHECK(database.size() == 5);
+
+        // A versioned snapshot captures records and mutation version under one lock.
+        const auto initial_snapshot = database.snapshot_with_version();
+        CHECK(initial_snapshot.records.size() == 5);
+        CHECK(initial_snapshot.version == database.version());
+        vf::VectorStorage moved_storage(std::move(database));
+        CHECK(moved_storage.version() == initial_snapshot.version);
+        CHECK(database.version() == 0);
+        database = std::move(moved_storage);
+        CHECK(database.version() == initial_snapshot.version);
+
         CHECK(vf::brute_force_search(database, {1, 0, 0}, 3)[0].id == 10);
         CHECK(vf::brute_force_search(database, {1, 0, 0}, 0).empty());
 

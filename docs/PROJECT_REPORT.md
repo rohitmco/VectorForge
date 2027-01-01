@@ -67,12 +67,12 @@ The repository is organized into modular components:
 
 ## 6. Vector Storage Implementation
 
-`VectorStorage` (`include/vectorforge/storage.hpp`, `src/storage.cpp`) stores `VectorRecord` entries (`uint64_t id` and `std::vector<float> values`) in an `std::unordered_map<VectorId, std::vector<float>>` guarded by `std::shared_mutex` for concurrent reads and exclusive writes.
+`VectorStorage` (`include/vectorforge/storage.hpp`, `src/storage.cpp`) stores `VectorRecord` entries (`uint64_t id` and `std::vector<float> values`) in an `std::unordered_map<VectorId, VectorRecord>` guarded by `std::shared_mutex` for concurrent reads and exclusive writes.
 - `validate_vector()` rejects empty vectors, dimension mismatches, and non-finite values (`NaN`, `+\infty`, `-\infty`) via `std::isfinite`.
 - `insert()` rejects duplicate IDs.
 - `bulk_insert()` validates the entire batch (dimensions, finite values, and duplicate IDs both within the batch and against existing storage) before mutating the map, ensuring atomic all-or-nothing insertion.
-- `get()` returns `std::optional<std::vector<float>>` by value so callers never hold dangling references after lock release.
-- `erase()` removes a vector by ID; ANN indexes are snapshots of storage and check `storage.get(id)` at query time so deleted vectors are never returned.
+- `get()` returns `std::optional<VectorRecord>` by value so callers never hold dangling references after lock release.
+- `erase()` removes a vector by ID and increments the collection version. ANN indexes reject searches against a changed collection as stale and require a rebuild; they do not silently continue against modified storage.
 
 ---
 
@@ -100,7 +100,7 @@ To allow a single descending-order ranking across all indexes, `score()` negates
 2. Assigns each vector to its nearest centroid (by Euclidean distance) and recomputes cluster means for `iterations` rounds.
 3. Builds inverted lists mapping each cluster ID to its assigned `VectorId`s.
 
-At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clusters, deduplicates/validates candidate IDs against `storage.get(id)`, and returns the Top-K results.
+At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clusters, retrieves candidate records from storage and returns the Top-K results. A version check rejects a collection changed since the index was built.
 
 ---
 
@@ -117,7 +117,7 @@ At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clust
 
 ## 11. Random-Hyperplane LSH
 
-`LSHIndex` (`src/lsh_index.cpp`) constructs `num_tables` hash tables, each with `num_bits` random Gaussian hyperplanes. Each vector is hashed to a `uint64_t` signature where bit $b$ is `1` if the dot product with hyperplane $b$ is $\ge 0$. At query time, matching buckets across all tables are unioned, deduplicated, verified against `storage.get(id)`, and ranked by exact `score()`.
+`LSHIndex` (`src/lsh_index.cpp`) constructs `num_tables` hash tables, each with `num_bits` random Gaussian hyperplanes. Each vector is hashed to a `uint64_t` signature where bit $b$ is `1` if the dot product with hyperplane $b$ is $\ge 0$. At query time, matching buckets across all tables are unioned, deduplicated, retrieved from storage and ranked by exact `score()`. A version check rejects a collection changed since the index was built.
 
 ---
 
@@ -154,6 +154,10 @@ At query time, `search()` ranks all $C$ centroids, probes the top `nprobe` clust
 `benchmarks/benchmark.cpp` (`vf_benchmark`) generates $N$ Gaussian random vectors in $\mathbb{R}^D$ and 20 query vectors using a fixed seed (`42`), builds `VectorStorage`, `IVFIndex`, `HNSWIndex`, and `LSHIndex`, and measures build time, average query latency, p95 query latency, Recall@10 against exact cosine Top-10, and estimated index-owned buffer bytes (`*_index_bytes`, distinct from process RSS).
 
 ---
+
+### Recorded benchmark environment
+
+The development environment recorded for these experiments was macOS on a machine with hostname `Ms-MacBook-Air`, using AppleClang from `/usr/bin/c++` (exact compiler version not captured), C++20 and a CMake `Release` build. The exact MacBook Air model/CPU, macOS release and CMake version were not recorded. The exact source revision used for each historical benchmark series was also not consistently preserved; a CSV's commit/merge date is not evidence of the source revision used to generate it. These missing values are disclosed rather than guessed. See `docs/BENCHMARK_PROTOCOL.md` for the reproducibility requirements.
 
 ## 17. Committed Benchmark Evidence
 
@@ -290,9 +294,11 @@ datasets, not universal rankings.
 
 ## 20. Learning Outcomes
 
-Building VectorForge from scratch clarified how ANN data structures trade build time, memory, and recall for sub-linear query latency, and why careful validation, persistence checks, and reproducible benchmarking are essential for systems code.
+Implementing VectorForge connected approximate-nearest-neighbour algorithms with the engineering requirements of a dependable C++ system. Exact search provided a ground-truth baseline for IVF, HNSW and LSH, while the parameter sweeps made recall, query latency, build cost and index memory trade-offs measurable. The experiments also showed that performance depends on dataset distribution and parameter choices: HNSW performed strongly on some smaller configurations, but its recall at fixed `efSearch` was substantially lower on the 100k Gaussian dataset.
 
----
+The correctness work highlighted that plausible search results are not enough. Input validation, collection mutation tracking, stale-index rejection and persistence round-trip tests are necessary to prevent subtle errors after data changes or reloads. Keeping raw benchmark runs, aggregates and protocol details together also makes performance claims easier to reproduce and audit.
+
+The implementation has limitations: native binary formats are platform-specific and do not include a collection checksum, so persisted indexes must be paired with the collection used to build them. The text retrieval example uses feature hashing rather than learned semantic embeddings. A future iteration would prioritise collection identity in persisted indexes, portable versioned formats and broader tests across data distributions.
 
 ## 21. Limitations and Future Improvements
 
@@ -303,12 +309,16 @@ Building VectorForge from scratch clarified how ANN data structures trade build 
 
 ---
 
-## 22. Personal Reflection
+## 22. Engineering Reflection
 
-Implementing and debugging VectorForge—especially diagnosing HNSW pruning, deletion handling, strict CLI parsing, and measuring real recall-vs-latency curves—gave me hands-on experience with C++20 systems programming and the practical trade-offs behind vector databases.
+The most important lesson from this project was that implementing an algorithm is only one part of building a reliable system. The work on HNSW pruning and search behaviour, validation of malformed inputs, stale-index detection and persistence tests showed how edge cases can undermine an otherwise convincing demonstration. Benchmarking also changed how I evaluate an ANN method: query speed alone is not meaningful without recall, build time, memory use and a clearly described dataset. If I extend the project, I would first improve persisted collection identity and portability, then evaluate the indexes on additional real-world data distributions.
 
----
+The section is written as an engineering reflection on the documented implementation and experiments; it does not claim unrecorded personal experiences.
 
-## 23. Conclusion
+## 23. AI Assistance Disclosure
+
+AI tools, including ChatGPT and coding agents, were used during development to assist with debugging, code review, implementation fixes and documentation. The submitted implementation should be reviewed and understood by the student, who remains responsible for its correctness and for complying with the assignment's rules on permitted assistance. This statement records the assistance used; it does not claim that an organiser has approved it.
+
+## 24. Conclusion
 
 VectorForge successfully implements exact search, IVF, multilayer HNSW, and LSH in C++20 with binary persistence, a CLI, automated tests, and reproducible benchmarks, fulfilling the technical objectives of the assignment.
