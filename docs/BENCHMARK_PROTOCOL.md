@@ -87,6 +87,19 @@ each index. They are not process resident-set-size measurements and may omit
 allocator overhead, hash-table bucket arrays and other runtime memory.
 `raw_vector_bytes` is `N * D * sizeof(float)`.
 
+## Recorded environment metadata
+
+The benchmark execution environment recorded in the development session was:
+
+- Operating system family: macOS (the exact macOS release was not captured).
+- Machine hostname: `Ms-MacBook-Air`; the exact MacBook Air model and CPU/chip were not captured.
+- Compiler: AppleClang `17.0.0.17000603` (`/usr/bin/c++`).
+- Language/build configuration: C++20, CMake `Release`.
+- CMake version: not captured.
+- Per-run source revision: not captured consistently for the committed original, scaling, standalone-100k and parameter-sweep datasets. The commit that added a CSV to Git is not necessarily the source revision used to generate it, so it is not presented as benchmark provenance.
+
+These omissions are historical metadata gaps. Do not infer or backfill the missing values from the current machine or the CSV commit dates. For future runs, record the exact output of `sw_vers`, `uname -a`, `sysctl -n machdep.cpu.brand_string`, `c++ --version`, `cmake --version`, `git rev-parse HEAD`, and `grep CMAKE_BUILD_TYPE build/CMakeCache.txt` alongside the raw CSVs.
+
 ## Reporting machine details
 
 For every published benchmark, record the machine/CPU, operating system,
